@@ -113,11 +113,35 @@ function render(){
  $("collectionGrid").replaceChildren();filtered.forEach(x=>$("collectionGrid").append(makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection")));if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");
  $("requestGrid").replaceChildren();state.requests.forEach(x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.playerName||x.player_name||x.username||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!state.requests.length)empty($("requestGrid"),"No active requests.");
 }
-function showDetails(item,mode){const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.src=src;im.alt=item.name||"Character";d.append(im)}const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
- if(mode==="listing"&&item.seller_name){const p=document.createElement("p");p.textContent="Listed by "+item.seller_name;body.append(p)}
- const p2=document.createElement("p");p2.textContent=item.price!=null?"Price: ₲ "+item.price:item.offer!=null?"Offer: ₲ "+item.offer:"";body.append(p2);
- if(mode==="collection"){const note=document.createElement("p");note.textContent="Character details are synced from your bot collection.";body.append(note)}
- d.append(body);overlay.append(d);root.append(overlay)}
+function showDetails(item,mode){
+ const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
+ const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.src=src;im.alt=item.name||"Character";d.append(im)}
+ const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);
+ const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
+ if(item.seller_name){const p=document.createElement("p");p.textContent="Listed by "+item.seller_name;body.append(p)}
+ if(item.price!=null){const p=document.createElement("p");p.textContent="Listing price: ₲ "+item.price;body.append(p)}
+ if(item.offer!=null){const p=document.createElement("p");p.textContent="Offer: ₲ "+item.offer;body.append(p)}
+ const addButton=(label,cls,fn)=>{const b=document.createElement("button");b.className=(cls||"")+" wide";b.textContent=label;b.onclick=fn;body.append(b)};
+ const field=(label,value,type="number")=>{const wrap=document.createElement("label");wrap.className="field";wrap.textContent=label;const input=document.createElement("input");input.type=type;input.value=value||"";input.min="1";input.required=true;wrap.append(input);body.append(wrap);return input};
+ if(mode==="collection"){addButton("List for sale","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("Listing price in Grabium");addButton("Publish listing","primary",async()=>{try{await api("listings",{method:"POST",body:JSON.stringify({characterId:item.id,price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})})}
+ if(mode==="listing"&&Number(item.seller_id)===Number(state.boot?.user?.id)){
+  addButton("Edit price","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("New listing price",item.price);addButton("Save price","primary",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"PATCH",body:JSON.stringify({price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})});
+  addButton("Remove listing","",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"DELETE"});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}});
+ }else if(mode==="listing"){
+  addButton("Buy now","primary",async()=>{if(!confirm("Buy this character for ₲ "+item.price+"?"))return;try{await api("listings/"+encodeURIComponent(item.listing_id)+"/buy",{method:"POST",body:"{}"});root.replaceChildren();$("status").textContent="Purchase complete.";await load()}catch(e){$("status").textContent=e.message}});
+ }
+ d.append(body);overlay.append(d);root.append(overlay)
+}
+function openSubmitDialog(kind){
+ const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
+ const d=document.createElement("div");d.className="dialog";const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=kind==="deal"?"Share my deal":"Create deal request";body.append(h);
+ const chars=kind==="deal"?(state.boot?.player?.characters||state.boot?.player?.collection||[]).map(x=>normalizeCharacter(x,state.boot?.characters||[])):(state.boot?.characters||[]);
+ const wrap=document.createElement("label");wrap.className="field";wrap.textContent="Character";const select=document.createElement("select");select.className="search";select.style.marginTop="8px";select.style.height="54px";
+ chars.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=(c.name||"Character")+" · #"+c.id;select.append(o)});wrap.append(select);body.append(wrap);
+ const priceWrap=document.createElement("label");priceWrap.className="field";priceWrap.textContent="Offer in Grabium";const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000000";price.placeholder="Enter amount";priceWrap.append(price);body.append(priceWrap);
+ const submit=document.createElement("button");submit.className="primary wide";submit.textContent=kind==="deal"?"Publish deal":"Create request";submit.onclick=async()=>{try{if(!select.value||!price.value)throw Error("Choose a character and enter an offer.");await api(kind==="deal"?"deals":"requests",{method:"POST",body:JSON.stringify({characterId:select.value,offer:price.value})});root.replaceChildren();await load();$("status").textContent=kind==="deal"?"Deal published for 24 hours.":"Request created for 24 hours."}catch(e){$("status").textContent=e.message}};body.append(submit);d.append(body);overlay.append(d);root.append(overlay);
+ if(!chars.length){$("status").textContent=kind==="deal"?"Your collection is empty.":"Character catalogue is unavailable."}
+}
 async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
  try{const [boot,deals,requests,filters]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.filters=filters||{};
@@ -131,8 +155,8 @@ document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);
 document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{state.marketMode=b.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===b));render()});
 document.querySelectorAll("[data-collection]").forEach(b=>b.onclick=()=>{state.collectionMode=b.dataset.collection;document.querySelectorAll("[data-collection]").forEach(x=>x.classList.toggle("active",x===b));$("collectionTitle").textContent=state.collectionMode==="listings"?"Your listings":"Your collection";$("collectionSub").textContent=state.collectionMode==="listings"?"Change prices or take characters off the market.":"Tap a character to view its details or list an available copy.";render()});
 $("dealRequests").onclick=()=>switchTab("offers");
-$("shareDeals").onclick=()=>$("status").textContent="Deal submission is not enabled in the current server API yet.";
-$("newRequest").onclick=()=>$("status").textContent="Request creation is not enabled in the current server API yet.";
+$("shareDeals").onclick=()=>openSubmitDialog("deal");
+$("newRequest").onclick=()=>openSubmitDialog("request");
 load();
 </script>
 </body></html>
