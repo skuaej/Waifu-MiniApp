@@ -1,0 +1,17 @@
+{
+  "name": "waifu-telegram-miniapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent Telegram Mini App starter for Waifu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongodb": "^6.12.0"
+  }
+}
