@@ -64,7 +64,7 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const initData=tg?.initData||"",headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
-const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all"};
+const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all"};
 const text=(v)=>v==null?"":String(v);
 function normalizeCharacter(x,characters=[]){
  if(x&&typeof x==="object"){
@@ -106,12 +106,12 @@ function render(){
  const listings=state.boot?.listings||[];
  let deals=state.deals;
  $("dealGrid").replaceChildren();deals.slice(0,10).forEach(x=>$("dealGrid").append(makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal")));if(!deals.length)empty($("dealGrid"),"No active deals right now.");
- const market=filtersApply(listings.filter(x=>state.marketMode==="browse"?(!x.seller_id||x.seller_id!==state.boot?.user?.id):state.marketMode==="sold"?x.seller_id===state.boot?.user?.id:false),"marketSearch","marketRarity","marketEvent","marketSort");
- $("marketGrid").replaceChildren();market.forEach(x=>{const c=normalizeCharacter(x.character||x,chars);$("marketGrid").append(makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},(x.expired?"EXPIRED · ":"")+"Listed by "+(x.seller_name||x.player_name||"player"),"listing"))});if(!market.length)empty($("marketGrid"),"No listings match these filters.");
+ const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));\n const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
+ $("marketGrid").replaceChildren();market.forEach(x=>{const c=normalizeCharacter(x.character||x,chars);$("marketGrid").append(makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},(state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to player":"Bought from player"):(x.expired?"EXPIRED · ":"")+"Listed by "+(x.seller_name||x.player_name||"player")),state.marketMode==="browse"?"listing":"history"))});if(!market.length)empty($("marketGrid"),"No listings match these filters.");
  const colItems=state.collectionMode==="listings"?listings.filter(x=>x.seller_id===state.boot?.user?.id).map(x=>normalizeCharacter(x.character||x,chars)):owned;
  const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
  $("collectionGrid").replaceChildren();filtered.forEach(x=>$("collectionGrid").append(makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection")));if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");
- $("requestGrid").replaceChildren();state.requests.forEach(x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.playerName||x.player_name||x.username||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!state.requests.length)empty($("requestGrid"),"No active requests.");
+ $("requestGrid").replaceChildren();state.requests.forEach(x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.requesterName||x.requester_name||x.playerName||x.player_name||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!state.requests.length)empty($("requestGrid"),"No active requests.");
 }
 function showDetails(item,mode){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
@@ -124,7 +124,7 @@ function showDetails(item,mode){
  const addButton=(label,cls,fn)=>{const b=document.createElement("button");b.className=(cls||"")+" wide";b.textContent=label;b.onclick=fn;body.append(b)};
  const field=(label,value,type="number")=>{const wrap=document.createElement("label");wrap.className="field";wrap.textContent=label;const input=document.createElement("input");input.type=type;input.value=value||"";input.min="1";input.required=true;wrap.append(input);body.append(wrap);return input};
  if(mode==="collection"){addButton("List for sale","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("Listing price in Grabium");addButton("Publish listing","primary",async()=>{try{await api("listings",{method:"POST",body:JSON.stringify({characterId:item.id,price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})})}
- if(mode==="listing"&&Number(item.seller_id)===Number(state.boot?.user?.id)){
+ if(mode==="history"){const p=document.createElement("p");p.textContent="Completed transaction";body.append(p)}\n if(mode==="listing"&&Number(item.seller_id)===Number(state.boot?.user?.id)){
   addButton("Edit price","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("New listing price",item.price);addButton("Save price","primary",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"PATCH",body:JSON.stringify({price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})});
   addButton("Remove listing","",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"DELETE"});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}});
  }else if(mode==="listing"){
@@ -144,7 +144,7 @@ function openSubmitDialog(kind){
 }
 async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
- try{const [boot,deals,requests,filters]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.filters=filters||{};
+ try{const [boot,deals,requests,filters,transactions]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.filters=filters||{};
  const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
  fillSelect("marketRarity",state.filters.rarities||[]);fillSelect("collectionRarity",state.filters.rarities||[]);fillSelect("marketEvent",state.filters.types||[]);fillSelect("collectionEvent",state.filters.types||[]);
  $("status").textContent="Connected to Telegram · Data synced";render();
