@@ -56,9 +56,22 @@ app.get("/api/bootstrap", requireTelegram, async (req, res) => {
     const userId = req.telegramUser.id;
     const [characters, player] = await Promise.all([
       db.collection("anime_characters_lol").find({}).limit(300).toArray(),
-      db.collection("user_collection_lmaoooo").findOne({ user_id: userId })
+      db.collection("user_collection_lmaoooo").findOne({ id: userId })
     ]);
-    const listings = await db.collection("p2p_listings").find({}).limit(100).toArray();
+    const rawListings = await db.collection("p2p_listings").find({ status: "active" }).sort({ created_at: -1 }).limit(200).toArray();
+    const now = Date.now();
+    const listings = rawListings
+      .filter(item => item.seller_id === userId || !item.created_at || now - new Date(item.created_at).getTime() < 86400000)
+      .map(item => ({
+        ...item,
+        name: item.character?.name || "Character",
+        img_url: item.character?.img_url || "",
+        anime: item.character?.anime || "",
+        rarity: item.character?.rarity || "",
+        expired: item.seller_id !== userId && item.created_at
+          ? now - new Date(item.created_at).getTime() >= 86400000
+          : false
+      }));
     res.json({
       user: { id: userId, firstName: req.telegramUser.first_name || "Player" },
       characters,
