@@ -247,7 +247,7 @@ app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
    if((daily.claimedCharacterIds||[]).includes(String(req.params.characterId)))throw Object.assign(new Error("You have already claimed this character today."),{status:409});
    const price=safePrice(characterDeal.price),player=await col("user_collection_lmaoooo").findOne({id:userId},{session});
    if(!player)throw Object.assign(new Error("Player account not found."),{status:404});
-   if(!price||Number(player.balance||0)<price)throw Object.assign(new Error("Not enough Slice Coins for this character."),{status:409});
+   if(!price)throw Object.assign(new Error("This deal has an invalid price."),{status:409});if(Number(player.balance||0)<price)throw Object.assign(new Error("Not enough Slice Coins. This deal costs "+price+" Slice Coins; you have "+Number(player.balance||0)+". You need "+(price-Number(player.balance||0))+" more."),{status:409});
    const counted=await dealsCol.updateOne({userId,day,claims:{$lt:2},claimedCharacterIds:{$ne:String(req.params.characterId)}},{$inc:{claims:1},$addToSet:{claimedCharacterIds:String(req.params.characterId)}},{session});
    if(!counted.modifiedCount)throw Object.assign(new Error("Daily claim limit reached or character already claimed."),{status:429});
    const {globalGrabCount,basePrice,adjustment,price:dailyPrice,...ownedCharacter}=characterDeal;
@@ -392,7 +392,7 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
    const buyer=await col("user_collection_lmaoooo").findOne({id:buyerId},{session});
    if(!seller||!buyer)throw Object.assign(new Error("Buyer or seller account was not found."),{status:404});
    if(!ownedCharacter(seller,listing.char_id))throw Object.assign(new Error("Seller no longer owns this character."),{status:409});
-   if(Number(buyer.balance||0)<price)throw Object.assign(new Error("Not enough Slice Coins."),{status:400});
+   if(Number(buyer.balance||0)<price)throw Object.assign(new Error("Not enough Slice Coins. This character costs "+price+" Slice Coins; you have "+Number(buyer.balance||0)+". You need "+(price-Number(buyer.balance||0))+" more."),{status:400});
    const claim=await col("p2p_listings").updateOne({_id:listing._id,status:"active"},{$set:{status:"processing"}},{session});
    if(!claim.modifiedCount)throw Object.assign(new Error("Someone else is buying this listing."),{status:409});
    const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,"characters.id":listing.char_id},{$unset:{"characters.$":""},$inc:{balance:price}},{session});
