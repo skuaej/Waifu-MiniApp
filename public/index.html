@@ -97,7 +97,7 @@ function imageUrl(x){
 function rarityMark(r){const s=text(r).toLowerCase();if(s.includes("divine")||s.includes("supreme"))return "🔴";if(s.includes("legend")||s.includes("myst"))return "🟡";if(s.includes("rare")||s.includes("cross"))return "🔵";return "🟠"}
 function makeCard(item,caption="",mode=""){
  const el=document.createElement("article");el.className="card";
- const src=imageUrl(item);if(src){const im=document.createElement("img");im.className="cover";im.loading="lazy";im.referrerPolicy="no-referrer";im.src=src;im.alt=item.name||"Character";im.onerror=()=>{im.replaceWith(Object.assign(document.createElement("div"),{className:"placeholder",textContent:"✦"}))};el.append(im)}else{const ph=document.createElement("div");ph.className="placeholder";ph.textContent="✦";el.append(ph)}
+ const src=imageUrl(item);if(src){const im=document.createElement("img");im.className="cover";im.loading="lazy";im.referrerPolicy="no-referrer";im.alt=item.name||"Character";let triedFallback=false;im.onerror=()=>{if(!triedFallback&&item.img_fallback_url&&item.img_fallback_url!==im.src){triedFallback=true;im.src=item.img_fallback_url;return}im.replaceWith(Object.assign(document.createElement("div"),{className:"placeholder",textContent:"✦"}))};im.src=src;el.append(im)}else{const ph=document.createElement("div");ph.className="placeholder";ph.textContent="✦";el.append(ph)}
  const badge=document.createElement("span");badge.className="rarity";badge.textContent=rarityMark(item.rarity);el.append(badge);
  const info=document.createElement("div");info.className="info";const n=document.createElement("div");n.className="name";n.textContent=item.name||item.character_name||"Character";
  const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.anime||"";
@@ -211,7 +211,7 @@ function renderOffers(){
 }
 function showDetails(item,mode){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
- const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.src=src;im.alt=item.name||"Character";d.append(im)}
+ const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.alt=item.name||"Character";let triedFallback=false;im.onerror=()=>{if(!triedFallback&&item.img_fallback_url&&item.img_fallback_url!==im.src){triedFallback=true;im.src=item.img_fallback_url}};im.src=src;d.append(im)}
  const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);
  const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
  if(item.seller_name||item.buyer_name){const p=document.createElement("p");p.textContent=item.buyer_name?"Sold to "+item.buyer_name:"Listed by "+item.seller_name;body.append(p)}
