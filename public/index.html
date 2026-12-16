@@ -89,7 +89,7 @@ function imageUrl(x){
   if(Array.isArray(value)){value.forEach(v=>collect(v,depth+1));return}
   if(typeof value==="object")["url","src","file_id","fileId","img_url","image_url","image","photo_url"].forEach(k=>{if(value[k]!=null)collect(value[k],depth+1)});
  };
- ["img_url","image_url","imageUrl","image","img","photo_url","photo","avatar_url","avatar","thumbnail","cover","media","images","photos"].forEach(k=>collect(x?.[k]));
+ ["img_url","image_url","imageUrl","image","img","photo_url","photo","avatar_url","avatar","thumbnail","cover","file_id","fileId","image_file_id","telegram_file_id","media","images","photos"].forEach(k=>collect(x?.[k]));
  const src=values.find(v=>v.startsWith("https://")||v.startsWith("http://"))||values.find(v=>v.startsWith("/api/image/"))||values.find(v=>/^[A-Za-z0-9_=-]{20,}$/.test(v))||"";
  if(src.startsWith("http://")||src.startsWith("https://")||src.startsWith("/api/image/"))return src;
  return src?"/api/image/"+encodeURIComponent(src):"";
