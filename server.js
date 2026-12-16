@@ -381,7 +381,8 @@ app.post("/api/listings",requireTelegram,async(req,res)=>{
   const day=istDayKey(),dayStart=new Date(nextIstMidnight(day).getTime()-86400000);
   const dailyListingCount=await col("p2p_listings").countDocuments({seller_id:userId,created_at:{$gte:dayStart}});
   if(dailyListingCount>=20)return res.status(429).json({error:"Daily listing limit reached. You can create up to 20 listings per day. Try again after midnight IST."});
-  const existingListing=await col("p2p_listings").findOne({seller_id:userId,char_id:{$in:[charId,...(Number.isFinite(Number(charId))?[Number(charId)]:[])]},status:"active"});
+  const sellerActiveListings=await col("p2p_listings").find({seller_id:userId,status:"active"}).toArray();
+  const existingListing=sellerActiveListings.find(x=>normalizeCharId(x.char_id??x.character?.id)===normalizeCharId(charId));
   if(existingListing)return res.status(409).json({error:"This character is already listed. The same character cannot be listed again. If you want to list it again, edit the price on your existing listing."});
   const created_at=now(),listing={listing_id:crypto.randomUUID(),seller_id:userId,seller_name:cleanName(req.telegramUser.first_name),char_id:charId,character,price,status:"active",created_at};
   await col("p2p_listings").insertOne(listing);res.status(201).json({ok:true,listing});
