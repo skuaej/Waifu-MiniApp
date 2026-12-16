@@ -20,6 +20,15 @@ const plus24h = () => new Date(Date.now() + 86400000);
 const safeId = value => { const n=Number(value); return Number.isSafeInteger(n)&&n>0?n:null; };
 const safePrice = value => { const n=Number(value); return Number.isSafeInteger(n)&&n>0&&n<=1000000000?n:null; };
 const cleanName = value => String(value||"Player").slice(0,80);
+async function sendBotNotification(userId,message){
+ if(!BOT_TOKEN||!Number.isSafeInteger(Number(userId)))return false;
+ try{
+  const response=await fetch("https://api.telegram.org/bot"+BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:Number(userId),text:message,disable_web_page_preview:true}),signal:AbortSignal.timeout(10000)});
+  const result=await response.json();
+  if(!response.ok||!result.ok){console.warn("Telegram notification failed:",result.description||response.status);return false;}
+  return true;
+ }catch(e){console.warn("Telegram notification failed:",e.message);return false;}
+}
 function verifyTelegramInitData(initData) {
   if (!BOT_TOKEN || !initData || typeof initData !== "string") return null;
   const params = new URLSearchParams(initData), hash = params.get("hash");
@@ -307,14 +316,18 @@ app.post("/api/listings/:id/offers",requireTelegram,async(req,res)=>{
   const existing=await col("p2p_offers").findOne({listing_id:listing.listing_id,buyer_id:buyerId,status:"pending",expires_at:{$gt:now()}});
   if(existing)return res.status(409).json({error:"You already have a pending offer for this listing. Withdraw it before sending another."});
   const offer={listing_id:listing.listing_id,char_id:listing.char_id,character:listing.character,listing_price:listing.price,amount,buyer_id:buyerId,buyer_name:cleanName(req.telegramUser.first_name||req.telegramUser.username),seller_id:Number(listing.seller_id),seller_name:cleanName(listing.seller_name),status:"pending",created_at:now(),expires_at:plus24h()};
-  const result=await col("p2p_offers").insertOne(offer);res.status(201).json({ok:true,id:String(result.insertedId)});
+  const result=await col("p2p_offers").insertOne(offer);
+  await sendBotNotification(offer.seller_id,"Grab Your Waifu:\nYou received an offer of ₲ "+amount+". Open the market to review it within 24 hours.\nhttps://t.me/slice_character_bot");
+  res.status(201).json({ok:true,id:String(result.insertedId)});
  }catch(e){console.error("create offer",e);res.status(500).json({error:"Could not send offer."});}
 });
 app.patch("/api/offers/:id",requireTelegram,async(req,res)=>{
  if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid offer ID."});
  const amount=safePrice(req.body.amount);if(!amount)return res.status(400).json({error:"Enter a valid positive offer amount."});
- try{const r=await col("p2p_offers").updateOne({_id:new ObjectId(req.params.id),buyer_id:req.telegramUser.id,status:"pending",expires_at:{$gt:now()}},{$set:{amount,updated_at:now()}});
- if(!r.modifiedCount)return res.status(404).json({error:"Pending offer not found, expired, or no longer yours."});res.json({ok:true,amount});
+ try{const offer=await col("p2p_offers").findOneAndUpdate({_id:new ObjectId(req.params.id),buyer_id:req.telegramUser.id,status:"pending",expires_at:{$gt:now()}},{$set:{amount,updated_at:now()}},{returnDocument:"after"});
+ if(!offer)return res.status(404).json({error:"Pending offer not found, expired, or no longer yours."});
+ await sendBotNotification(offer.seller_id,"Grab Your Waifu:\nThe offer was updated to ₲ "+amount+". Open the market to review it within 24 hours.\nhttps://t.me/slice_character_bot");
+ res.json({ok:true,amount});
  }catch(e){console.error("edit offer",e);res.status(500).json({error:"Could not update offer amount."});}
 });
 app.post("/api/offers/:id/withdraw",requireTelegram,async(req,res)=>{
@@ -353,8 +366,9 @@ app.post("/api/offers/:id/accept",requireTelegram,async(req,res)=>{
    if(!debit.modifiedCount)throw Object.assign(new Error("Buyer balance changed; offer was not completed."),{status:409});
    await col("p2p_listings").updateOne({_id:listing._id,status:"active"},{$set:{status:"sold",buyer_id:buyerId,buyer_name:offer.buyer_name,sold_at:now(),sold_price:price}},{session});
    await col("p2p_offers").updateMany({listing_id:offer.listing_id,_id:{$ne:offer._id},status:"pending"},{$set:{status:"declined",updated_at:now()}},{session});
-   receipt={character:listing.character,price};
+   receipt={character:listing.character,price,buyerId,buyerName:offer.buyer_name,sellerId};
   });
+  await sendBotNotification(receipt.buyerId,"Grab Your Waifu:\nYour offer of ₲ "+receipt.price+" was accepted. The character is now in your collection.\nhttps://t.me/slice_character_bot");
   res.json({ok:true,receipt});
  }catch(e){console.error("accept offer",e.message);res.status(e.status||500).json({error:e.status?e.message:"Could not complete offer safely."});}
  finally{await session.endSession();}
