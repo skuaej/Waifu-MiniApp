@@ -1,82 +1,138 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#100d18"><title>Waifu Market</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    :root{color-scheme:dark;--bg:#09070f;--panel:#15111d;--panel2:#20182a;--gold:#e8c36a;--muted:#988da5;--line:#302638;--pink:#bd77d5}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -12%,#3a214a 0,#17101f 34%,#09070f 72%);color:#f7f1ff;font:15px system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(100px + env(safe-area-inset-bottom))}
-    header{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 10px}h1{font-size:23px;margin:0;color:#f6e9ff;letter-spacing:2px;font-weight:900}.wallet{border:1px solid #715c37;border-radius:22px;padding:8px 13px;color:var(--gold);background:linear-gradient(135deg,#2c2234,#17121d);font-weight:700}.brand-sub{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-top:3px;text-transform:uppercase}.connected{font-size:10px;color:#9ad7a6;letter-spacing:1px;text-transform:uppercase;margin-top:5px}
-    .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:10px;right:10px;background:#17111fef;border:1px solid #3a2b45;border-radius:19px;padding:9px 6px;z-index:5;box-shadow:0 8px 32px #0009;backdrop-filter:blur(16px)}
-    button{font:inherit;border:1px solid var(--line);background:var(--panel);color:#d9cfe5;border-radius:12px;padding:10px 7px;cursor:pointer}.tabs button{font-size:10px;padding:10px 2px;border:0;background:transparent;color:#a99cb3}.tabs button.active,.primary{background:linear-gradient(135deg,#765331,#bd914b);color:#fff;border-color:#c39b52}
-    .toolbar{display:flex;justify-content:space-between;align-items:center;margin:14px 0}.toolbar h2{font-size:17px;margin:0}.muted{color:var(--muted);font-size:12px}
-    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,#251d33,#181421);border:1px solid var(--line);border-radius:16px;overflow:hidden}.card img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#292136;display:block}.card .info{padding:10px}.name{font-weight:700}.caption{font-size:12px;color:var(--muted);margin-top:4px}.price{color:var(--gold);font-weight:700;margin-top:7px}
-    .empty{padding:26px 12px;text-align:center;border:1px dashed var(--line);border-radius:16px;color:var(--muted);grid-column:1/-1}.filters{display:flex;gap:8px;flex-wrap:wrap}.chip{border-radius:30px;padding:8px 12px}.chip.selected{border-color:var(--gold);color:var(--gold);background:#30243a}
-    .bottom{display:none}
-    .hidden{display:none!important}.status{padding:10px;color:var(--muted);font-size:13px}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120e12"><title>Waifu Market</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#120e12;--panel:#211920;--panel2:#291f28;--line:#3a2b37;--gold:#ffc184;--muted:#b9aab4;--text:#fff4ed;--soft:#f8e9df}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:env(safe-area-inset-top) 0 calc(100px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit}button{cursor:pointer;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 15px;font-weight:650}
+button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--gold);color:#2b1b14;border-color:var(--gold)}
+.topbar{height:66px;display:flex;align-items:center;justify-content:space-between;padding:10px 24px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:800}.brandmark{height:48px;width:48px;border:1px solid #77503e;background:#38251f;border-radius:17px;display:grid;place-items:center;color:var(--gold);font-size:26px}
+.wallet{border:1px solid #65493b;border-radius:28px;padding:12px 17px;background:#291d21;color:var(--gold);font-weight:800;white-space:nowrap}
+main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:12px 0 24px}.pagehead h2{font-size:30px;line-height:1.1;letter-spacing:-1px;margin:0 0 8px}.sub{color:var(--muted);font-size:15px}.refresh{width:68px;height:68px;font-size:25px;flex:none}
+.actions,.subtabs,.filters{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}.subtabs button.active,.filters button.active{border-color:#9b725a;color:var(--gold);box-shadow:inset 0 0 0 1px #9b725a}
+.search{width:100%;height:58px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0 18px;color:var(--text);font-size:16px;margin:0 0 12px;outline:none}.filterrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}.filterrow select{min-width:0;width:100%;height:58px;border:1px solid var(--line);border-radius:15px;background:var(--panel);color:var(--soft);padding:0 12px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{position:relative;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:23px;overflow:hidden}.cover{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#342832}.placeholder{aspect-ratio:1/1;display:grid;place-items:center;background:#30252e;color:#bbaab4;font-size:42px}.rarity{position:absolute;top:14px;left:14px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#fff0df;border:2px solid #fff8ef;color:#f2a326;font-size:23px;box-shadow:0 2px 8px #0008}.info{padding:12px 13px 14px}.name{font-weight:800;font-size:17px;line-height:1.25}.caption{color:var(--muted);font-size:14px;margin-top:5px;min-height:20px}.meta{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;gap:6px;align-items:center}.price{font-size:18px;color:var(--gold);font-weight:850}.id{color:var(--muted);font-size:14px}.empty{grid-column:1/-1;text-align:center;border:1px dashed var(--line);border-radius:18px;padding:32px 14px;color:var(--muted)}
+.tabs{position:fixed;z-index:10;bottom:calc(7px + env(safe-area-inset-bottom));left:0;right:0;background:#211920f5;border-top:1px solid #3b2b37;display:grid;grid-template-columns:repeat(5,1fr);padding:9px 7px 6px;backdrop-filter:blur(15px)}
+.tabs button{border:0;background:transparent;padding:7px 1px 4px;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px}.tabs button .ico{font-size:22px;line-height:1.1}.tabs button.active{color:var(--gold)}.tabs button.active .ico{background:#432d27;border-radius:12px;padding:7px 14px}
+.hidden{display:none!important}.status{color:var(--muted);font-size:12px;text-align:center;padding:18px 10px}
+.overlay{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px}.dialog{width:min(100%,520px);max-height:88vh;overflow:auto;background:#261c25;border:1px solid #624b5a;border-radius:24px;position:relative}.dialog img{width:100%;max-height:42vh;object-fit:contain;background:#211920;display:block}.dialogbody{padding:20px}.close{position:absolute;right:12px;top:12px;width:48px;height:48px;padding:0;background:#211920eF;font-size:24px}.dialog h3{font-size:26px;margin:0 55px 8px 0}.dialog p{color:var(--muted);margin:7px 0}.field{display:block;margin:15px 0 8px}.field input{width:100%;height:54px;border-radius:14px;border:1px solid var(--line);background:#211920;color:var(--text);padding:0 14px}.wide{width:100%;margin-top:12px}
+@media(min-width:700px){main{max-width:980px;margin:auto}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.topbar{padding-left:max(24px,calc((100% - 932px)/2));padding-right:max(24px,calc((100% - 932px)/2))}}
+@media(max-width:380px){main{padding-left:14px;padding-right:14px}.pagehead h2{font-size:26px}.grid{gap:9px}.info{padding:10px}.name{font-size:15px}.caption{font-size:12px}.filterrow{gap:6px}.filterrow select{font-size:12px;padding:0 7px}}
+</style>
 </head>
 <body>
-<header><div><h1>✦ WAIFU MARKET</h1><div class="brand-sub">Discover your characters</div><div class="connected" id="connection">● CONNECTING</div></div><div class="wallet" id="wallet">◈ -- coins</div></header>
-<nav class="tabs" id="tabs">
-  <button class="active" data-tab="deals">Deals</button><button data-tab="market">Market</button><button data-tab="collection">Collection</button><button data-tab="offers">Offers</button><button data-tab="games">Games</button>
-</nav>
+<header class="topbar"><div class="brand"><span class="brandmark">✦</span><span>Waifu Market</span></div><div class="wallet" id="wallet">◉ --</div></header>
 <main>
-  <section id="deals"><div class="toolbar"><h2>Daily Deals</h2><span class="muted">Top 10 · 24h</span></div><div class="grid" id="dealGrid"><div class="empty">Loading deals…</div></div></section>
-  <section id="market" class="hidden"><div class="toolbar"><h2>Marketplace</h2><button id="filterBtn">FILTER</button></div><div id="filterPanel" class="card info hidden"><div class="toolbar"><b>FILTER TYPE</b><button id="filterBack">Back</button></div><div class="filters" id="filterTypes"></div><hr style="border-color:var(--line)"><b>FILTER VALUE</b><div class="filters" id="filterValues" style="margin-top:10px"></div></div><div class="grid" id="marketGrid"><div class="empty">Open from Telegram to load listings.</div></div></section>
-  <section id="collection" class="hidden"><div class="toolbar"><h2>My Collection</h2></div><div class="grid" id="collectionGrid"><div class="empty">Your collection will appear here.</div></div></section>
-  <section id="offers" class="hidden"><div class="toolbar"><h2>Daily Requests</h2><span class="muted">Expires in 24h</span></div><div class="grid" id="requestGrid"><div class="empty">No active requests.</div></div></section>
-  <section id="games" class="hidden"><div class="toolbar"><h2>Games</h2><span class="muted">Daily cap: 100 coins</span></div><div class="card info"><b>Coming soon</b><p class="muted">Two original mini-games will be added here. Daily coin rewards must be verified by the server.</p></div></section>
-  <div id="status" class="status">Open this Mini App through your Telegram bot.</div>
+<section id="deals">
+ <div class="pagehead"><div><h2>Your deals</h2><div class="sub" id="dealNote">Top 10 deals · Refreshes daily</div></div><button class="refresh" data-refresh aria-label="Refresh">↻</button></div>
+ <div class="actions"><button id="shareDeals">Share my deals</button><button id="dealRequests">Deal requests</button></div>
+ <div class="grid" id="dealGrid"><div class="empty">Loading deals…</div></div>
+</section>
+<section id="market" class="hidden">
+ <div class="pagehead"><div><h2>Marketplace</h2><div class="sub">Browse characters listed by other players.</div></div><button class="refresh" data-refresh>↻</button></div>
+ <div class="subtabs"><button class="active" data-market="browse">Browse</button><button data-market="bought">Bought</button><button data-market="sold">Sold</button></div>
+ <input class="search" id="marketSearch" placeholder="⌕  Search by character, anime or ID">
+ <div class="filterrow"><select id="marketRarity"><option value="">All rarities</option></select><select id="marketEvent"><option value="">All events</option></select><select id="marketSort"><option value="new">Newest</option><option value="low">Price low to high</option><option value="high">Price high to low</option></select></div>
+ <div class="grid" id="marketGrid"><div class="empty">Loading marketplace…</div></div>
+</section>
+<section id="collection" class="hidden">
+ <div class="pagehead"><div><h2 id="collectionTitle">Your collection</h2><div class="sub" id="collectionSub">Tap a character to view its details or list an available copy.</div></div><button class="refresh" data-refresh>↻</button></div>
+ <div class="subtabs"><button class="active" data-collection="all">All Characters</button><button data-collection="listings">My Listings</button></div>
+ <input class="search" id="collectionSearch" placeholder="⌕  Search by character, anime or ID">
+ <div class="filterrow"><select id="collectionRarity"><option value="">All rarities</option></select><select id="collectionEvent"><option value="">All events</option></select></div>
+ <div class="grid" id="collectionGrid"><div class="empty">Loading collection…</div></div>
+</section>
+<section id="offers" class="hidden">
+ <div class="pagehead"><div><h2>Deal requests</h2><div class="sub">Requests expire after 24 hours.</div></div><button class="refresh" data-refresh>↻</button></div>
+ <div class="actions"><button id="newRequest">Create request</button></div>
+ <div class="grid" id="requestGrid"><div class="empty">Loading requests…</div></div>
+</section>
+<section id="games" class="hidden">
+ <div class="pagehead"><div><h2>Games</h2><div class="sub">Play and earn Grabium.</div></div></div>
+ <div class="card"><div class="info"><div class="name">Mini-games are being prepared</div><p class="caption">Daily rewards will be limited to 100 coins across both games and verified securely on the server.</p></div></div>
+</section>
+<div id="status" class="status">Open this Mini App from your Telegram bot.</div>
 </main>
-<div class="bottom"><span>WAIFU MINI APP · Secure Telegram session</span></div>
+<nav class="tabs" id="tabs">
+<button class="active" data-tab="deals"><span class="ico">▣</span>Deals</button><button data-tab="market"><span class="ico">⇄</span>Market</button><button data-tab="collection"><span class="ico">▣</span>Collection</button><button data-tab="offers"><span class="ico">▤</span>Offers</button><button data-tab="games"><span class="ico">♧</span>Games</button>
+</nav>
+<div id="modalRoot"></div>
 <script>
-const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
-const initData=tg?.initData||"";
-const headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
-const $=id=>document.getElementById(id);
-function card(item,caption=""){
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+const initData=tg?.initData||"",headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
+const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all"};
+const text=(v)=>v==null?"":String(v);
+function normalizeCharacter(x,characters=[]){
+ if(x&&typeof x==="object"){
+  const key=x.character_id??x.id??x.characterId??x.name??x.character_name;
+  const match=characters.find(c=>String(c.id)===String(key)||String(c.name).toLowerCase()===String(key??"").toLowerCase());
+  return {...(match||{}),...x,name:x.name||x.character_name||match?.name||"Character",img_url:x.img_url||x.image_url||x.image||match?.img_url||"",anime:x.anime||match?.anime||"",rarity:x.rarity||match?.rarity||"",id:x.id??match?.id};
+ }
+ const match=characters.find(c=>String(c.id)===String(x)||String(c.name).toLowerCase()===String(x).toLowerCase());
+ return match?{...match}: {name:text(x)||"Character",id:text(x)};
+}
+function imageUrl(x){return x.img_url||x.image_url||x.image||x.img||""}
+function rarityMark(r){const s=text(r).toLowerCase();if(s.includes("divine")||s.includes("supreme"))return "🔴";if(s.includes("legend")||s.includes("myst"))return "🟡";if(s.includes("rare")||s.includes("cross"))return "🔵";return "🟠"}
+function makeCard(item,caption="",mode=""){
  const el=document.createElement("article");el.className="card";
- const img=document.createElement("img");img.loading="lazy";img.src=item.image_url||item.img_url||item.image||item.img||"";img.alt=item.name||item.character_name||"Character";img.onerror=()=>{img.style.display="none"};
- const info=document.createElement("div");info.className="info";
- const name=document.createElement("div");name.className="name";name.textContent=item.name||item.character_name||"Character";
- const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.seller_name||item.player_name||item.username||"";
- const price=document.createElement("div");price.className="price";price.textContent=item.offer!=null?item.offer+" coins":item.price!=null?item.price+" coins":"";
- info.append(name,cap,price);el.append(img,info);return el;
+ const src=imageUrl(item);if(src){const im=document.createElement("img");im.className="cover";im.loading="lazy";im.src=src;im.alt=item.name||"Character";im.onerror=()=>{im.replaceWith(Object.assign(document.createElement("div"),{className:"placeholder",textContent:"✦"}))};el.append(im)}else{const ph=document.createElement("div");ph.className="placeholder";ph.textContent="✦";el.append(ph)}
+ const badge=document.createElement("span");badge.className="rarity";badge.textContent=rarityMark(item.rarity);el.append(badge);
+ const info=document.createElement("div");info.className="info";const n=document.createElement("div");n.className="name";n.textContent=item.name||item.character_name||"Character";
+ const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.anime||"";
+ const meta=document.createElement("div");meta.className="meta";const price=document.createElement("span");price.className="price";const p=item.offer??item.price??item.amount;price.textContent=p!=null?"₲ "+p:"";
+ const id=document.createElement("span");id.className="id";id.textContent=item.id!=null?"#"+item.id:(item.character_id!=null?"#"+item.character_id:"");
+ meta.append(price,id);info.append(n,cap,meta);el.append(info);
+ el.addEventListener("click",()=>showDetails(item,mode));return el;
 }
-async function api(path){const r=await fetch("/api/"+path,{headers});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"API request failed");return r.json()}
-function showEmpty(node,msg){node.replaceChildren();const e=document.createElement("div");e.className="empty";e.textContent=msg;node.append(e)}
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))}));
-$("filterBtn").onclick=()=>$("filterPanel").classList.toggle("hidden");$("filterBack").onclick=()=>$("filterPanel").classList.add("hidden");
+function empty(node,msg){node.replaceChildren();const e=document.createElement("div");e.className="empty";e.textContent=msg;node.append(e)}
+async function api(path,options={}){const r=await fetch("/api/"+path,{...options,headers:{...headers,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Request failed");return data}
+function switchTab(tab){state.tab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+function fillSelect(id,values){const sel=$(id);const first=sel.options[0];sel.replaceChildren(first);values.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)})}
+function filtersApply(items,searchId,rarityId,eventId,sortId){
+ let a=[...items],q=text($(searchId)?.value).trim().toLowerCase(),r=$(rarityId)?.value||"",ev=$(eventId)?.value||"";
+ if(q)a=a.filter(x=>[x.name,x.character_name,x.anime,x.id,x.character_id].some(v=>text(v).toLowerCase().includes(q)));
+ if(r)a=a.filter(x=>text(x.rarity)===r);if(ev)a=a.filter(x=>text(x.event||x.type)===ev);
+ if(sortId){const s=$(sortId).value;if(s==="low")a.sort((x,y)=>Number(x.price??x.offer??0)-Number(y.price??y.offer??0));if(s==="high")a.sort((x,y)=>Number(y.price??y.offer??0)-Number(x.price??x.offer??0));}
+ return a;
+}
+function render(){
+ const chars=state.boot?.characters||[],ownedRaw=state.boot?.player?.characters||state.boot?.player?.collection||[];
+ const owned=ownedRaw.map(x=>normalizeCharacter(x,chars));
+ const listings=state.boot?.listings||[];
+ let deals=state.deals;
+ $("dealGrid").replaceChildren();deals.slice(0,10).forEach(x=>$("dealGrid").append(makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal")));if(!deals.length)empty($("dealGrid"),"No active deals right now.");
+ const market=filtersApply(listings.filter(x=>state.marketMode==="browse"?(!x.seller_id||x.seller_id!==state.boot?.user?.id):state.marketMode==="sold"?x.seller_id===state.boot?.user?.id:false),"marketSearch","marketRarity","marketEvent","marketSort");
+ $("marketGrid").replaceChildren();market.forEach(x=>{const c=normalizeCharacter(x.character||x,chars);$("marketGrid").append(makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},(x.expired?"EXPIRED · ":"")+"Listed by "+(x.seller_name||x.player_name||"player"),"listing"))});if(!market.length)empty($("marketGrid"),"No listings match these filters.");
+ const colItems=state.collectionMode==="listings"?listings.filter(x=>x.seller_id===state.boot?.user?.id).map(x=>normalizeCharacter(x.character||x,chars)):owned;
+ const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
+ $("collectionGrid").replaceChildren();filtered.forEach(x=>$("collectionGrid").append(makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection")));if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");
+ $("requestGrid").replaceChildren();state.requests.forEach(x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.playerName||x.player_name||x.username||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!state.requests.length)empty($("requestGrid"),"No active requests.");
+}
+function showDetails(item,mode){const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.src=src;im.alt=item.name||"Character";d.append(im)}const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
+ if(mode==="listing"&&item.seller_name){const p=document.createElement("p");p.textContent="Listed by "+item.seller_name;body.append(p)}
+ const p2=document.createElement("p");p2.textContent=item.price!=null?"Price: ₲ "+item.price:item.offer!=null?"Offer: ₲ "+item.offer:"";body.append(p2);
+ if(mode==="collection"){const note=document.createElement("p");note.textContent="Character details are synced from your bot collection.";body.append(note)}
+ d.append(body);overlay.append(d);root.append(overlay)}
 async function load(){
- if(!initData){
-  const message="Telegram session not detected. Open this Mini App using the bot's Menu button or Web App button inside Telegram.";
-  $("status").textContent=message;
-  showEmpty($("dealGrid"),message);
-  showEmpty($("marketGrid"),"Open this app from Telegram to load marketplace listings.");
-  showEmpty($("collectionGrid"),"Open this app from Telegram to load your collection.");
-  showEmpty($("requestGrid"),"Open this app from Telegram to load daily requests.");
-  return;
- }
- try{
-  const [boot,deals,requests,filters]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters")]);
-  $("status").textContent="Connected";$("connection").textContent="● CONNECTED";
-  const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◈ "+balance+" coins";
-  $("dealGrid").replaceChildren();(deals||[]).forEach(x=>$("dealGrid").append(card(x,"Added by "+(x.playerName||x.username||"player"))));if(!deals?.length)showEmpty($("dealGrid"),"No deals submitted yet.");
-  $("marketGrid").replaceChildren();(boot.listings||[]).forEach(x=>$("marketGrid").append(card(x,(x.expired?"EXPIRED · ":"")+"Listed by "+(x.player_name||x.username||"player"))));if(!boot.listings?.length)showEmpty($("marketGrid"),"No marketplace listings found.");
-  $("collectionGrid").replaceChildren();const owned=boot.player?.characters||boot.player?.collection||[];owned.forEach(x=>$("collectionGrid").append(card(typeof x==="object"?x:{name:String(x)})));if(!owned.length)showEmpty($("collectionGrid"),"No collection entries found.");
-  $("requestGrid").replaceChildren();requests.forEach(x=>{const c=card(x,"Requested by "+(x.playerName||x.username||"player"));if(x.requesterId===boot.user.id){const b=document.createElement("button");b.className="primary";b.textContent="Close Request";b.onclick=async()=>{try{await fetch("/api/requests/"+x._id+"/close",{method:"POST",headers});load()}catch(e){$("status").textContent=e.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!requests.length)showEmpty($("requestGrid"),"No active requests.");
-  const types=["Event","Rarity"];$("filterTypes").replaceChildren();types.forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=()=>renderValues(t,filters);$("filterTypes").append(b)});renderValues("Event",filters);
- }catch(e){
-  $("connection").textContent="● CONNECTION ERROR";$("status").textContent="Could not load app data: "+e.message;
-  showEmpty($("dealGrid"),"Unable to load deals. Check the Telegram session and database connection.");
-  showEmpty($("marketGrid"),"Unable to load marketplace listings.");
-  showEmpty($("collectionGrid"),"Unable to load your collection.");
-  showEmpty($("requestGrid"),"Unable to load daily requests.");
- }
+ if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
+ try{const [boot,deals,requests,filters]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.filters=filters||{};
+ const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
+ fillSelect("marketRarity",state.filters.rarities||[]);fillSelect("collectionRarity",state.filters.rarities||[]);fillSelect("marketEvent",state.filters.types||[]);fillSelect("collectionEvent",state.filters.types||[]);
+ $("status").textContent="Connected to Telegram · Data synced";render();
+ }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","requestGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
 }
-function renderValues(type,filters){const values=type==="Rarity"?(filters.rarities||[]):(filters.types||[]);$("filterValues").replaceChildren();values.forEach(v=>{const b=document.createElement("button");b.className="chip";b.textContent=v;b.onclick=()=>{document.querySelectorAll("#filterValues button").forEach(x=>x.classList.toggle("selected",x===b))};$("filterValues").append(b)})}
+document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);
+["marketSearch","marketRarity","marketEvent","marketSort","collectionSearch","collectionRarity","collectionEvent"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",render));
+document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{state.marketMode=b.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===b));render()});
+document.querySelectorAll("[data-collection]").forEach(b=>b.onclick=()=>{state.collectionMode=b.dataset.collection;document.querySelectorAll("[data-collection]").forEach(x=>x.classList.toggle("active",x===b));$("collectionTitle").textContent=state.collectionMode==="listings"?"Your listings":"Your collection";$("collectionSub").textContent=state.collectionMode==="listings"?"Change prices or take characters off the market.":"Tap a character to view its details or list an available copy.";render()});
+$("dealRequests").onclick=()=>switchTab("offers");
+$("shareDeals").onclick=()=>$("status").textContent="Deal submission is not enabled in the current server API yet.";
+$("newRequest").onclick=()=>$("status").textContent="Request creation is not enabled in the current server API yet.";
 load();
 </script>
 </body></html>
