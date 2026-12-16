@@ -57,8 +57,12 @@ function mergeOwnedWithCatalog(owned, catalog){
   return (Array.isArray(owned)?owned:[]).map(entry=>{
     if(!entry||typeof entry!=="object")return entry;
     const base=byId.get(normalizeCharId(entry.id))||{};
-    return {...base,...entry,
-      img_url:imageFrom(entry)||imageFrom(base),
+    const entryImage=imageFrom(entry), catalogImage=imageFrom(base);
+    const preferredImage=entry.img_url_format==="bot_api"
+      ? (entryImage||catalogImage)
+      : ((entryImage.startsWith("http://")||entryImage.startsWith("https://"))
+          ? entryImage : (catalogImage||entryImage));
+    return {...base,...entry,img_url:preferredImage,
       vid_url:entry.vid_url||base.vid_url||"",
       name:entry.name||base.name||"Character",
       anime:entry.anime||base.anime||"",
@@ -68,10 +72,17 @@ function mergeOwnedWithCatalog(owned, catalog){
   });
 }
 function validObjectId(value){return typeof value==="string"&&ObjectId.isValid(value);}
-function publicListing(item,userId){
+function publicListing(item,userId,catalogById){
   const created=item.created_at||item.createdAt;
   const expired=Number(item.seller_id)!==Number(userId)&&created&&Date.now()-new Date(created).getTime()>=86400000;
-  return {...item,expired:!!expired,name:item.character?.name||"Character",img_url:item.character?.img_url||"",anime:item.character?.anime||"",rarity:item.character?.rarity||""};
+  const saved=item.character||{}, base=catalogById.get(normalizeCharId(item.char_id))||{};
+  const savedImage=imageFrom(saved), catalogImage=imageFrom(base);
+  const preferredImage=saved.img_url_format==="bot_api"
+    ? (savedImage||catalogImage)
+    : ((savedImage.startsWith("http://")||savedImage.startsWith("https://"))
+        ? savedImage : (catalogImage||savedImage));
+  const character={...base,...saved,img_url:preferredImage};
+  return {...item,character,expired:!!expired,name:character.name||"Character",img_url:preferredImage,anime:character.anime||"",rarity:character.rarity||""};
 }
 // Serve Telegram photo file_ids stored by the original Pyrogram bot.
 app.get("/api/image/:fileId",async(req,res)=>{
@@ -108,8 +119,9 @@ app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
    col("user_collection_lmaoooo").findOne({$or:[{id:userId},{id:String(userId)}]}),
    col("p2p_listings").find({status:"active"}).sort({created_at:-1}).limit(300).toArray()
   ]);
+  const catalogById=new Map(characters.map(c=>[normalizeCharId(c.id),c]));
   if(player){player.characters=mergeOwnedWithCatalog(player.characters,characters);}
-  res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters:characters.map(normalizeCatalogImage),player,listings:rawListings.map(x=>publicListing(x,userId))});
+  res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters:characters.map(normalizeCatalogImage),player,listings:rawListings.map(x=>publicListing(x,userId,catalogById))});
  }catch(e){console.error("bootstrap",e);res.status(500).json({error:"Could not load game data."});}
 });
 app.get("/api/deals",requireTelegram,async(_req,res)=>{
