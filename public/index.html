@@ -212,7 +212,7 @@ async function load(){
  try{const [boot,deals,requests,filters,transactions,offers]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions"),api("offers")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.offers=offers||[];state.filters=filters||{};
  state.visible={deals:14,market:14,collection:14,requests:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
  const catalogue=boot.characters||[],owned=(boot.player?.characters||boot.player?.collection||[]).map(x=>normalizeCharacter(x,catalogue));const rarities=[...(state.filters.rarities||[]),...catalogue.map(x=>x.rarity),...owned.map(x=>x.rarity)];const events=[...(state.filters.types||[]),...catalogue.flatMap(x=>[x.event,x.type]),...owned.flatMap(x=>[x.event,x.type])];fillSelect("marketRarity",rarities);fillSelect("collectionRarity",rarities);fillSelect("marketEvent",events);fillSelect("collectionEvent",events);
- $("status").textContent="Connected to Telegram · Data synced";render();renderOffers();
+ $("status").textContent="Connected to Telegram · Data synced";render();renderOffers();const listingParam=new URLSearchParams(location.search).get("listing");if(listingParam){const shared=(boot.listings||[]).find(x=>String(x.listing_id)===listingParam);if(shared){switchTab("market");showDetails(shared,"listing")}}
  }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","requestGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
 }
 document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);
