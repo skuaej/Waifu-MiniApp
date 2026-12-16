@@ -231,7 +231,8 @@ app.get("/api/deals",requireTelegram,async(req,res)=>{
   if(!daily)return res.status(500).json({error:"Could not create today's deals."});
   const catalogue=await col("anime_characters_lol").find({}).limit(10000).toArray();
   const catalogById=new Map(catalogue.map(c=>[normalizeCharId(c.id),c]));
-  res.json({...daily,characters:(daily.characters||[]).map(deal=>mergeDealWithCatalog(deal,catalogById)),remainingClaims:Math.max(0,2-Number(daily.claims||0))});
+  const claimed=new Set((daily.claimedCharacterIds||[]).map(String));
+  res.json({...daily,characters:(daily.characters||[]).filter(deal=>!claimed.has(String(deal.id))).map(deal=>mergeDealWithCatalog(deal,catalogById)),remainingClaims:Math.max(0,2-Number(daily.claims||0))});
  }catch(e){console.error("daily deals",e);res.status(500).json({error:"Could not load daily deals."});}
 });
 app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
@@ -421,9 +422,9 @@ app.post("/api/games/reward",requireTelegram,async(req,res)=>{
  try{
   const userId=req.telegramUser.id,day=istDayKey();
   const score=Math.max(0,Math.min(10000,Math.floor(Number(req.body.score)||0)));
-  // Score is converted on the server: 5 points = 1 Slice Coins, max 10 per run.
-  const reward=Math.min(10,Math.floor(score/5));
-  if(!reward)return res.status(400).json({error:"Score at least 5 points to earn Slice Coins."});
+  // Score is converted on the server: 1 point = 5 Slice Coins, max 10 per run.
+  const reward=Math.min(10,score*5);
+  if(!reward)return res.status(400).json({error:"Score at least 1 point to earn Slice Coins."});
   const rewards=col("waifu_game_rewards"),key={userId,day};
   let allowed=0,earned=0;
   // Optimistic update prevents concurrent plays from exceeding the daily cap.
