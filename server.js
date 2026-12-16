@@ -310,6 +310,13 @@ app.post("/api/listings/:id/offers",requireTelegram,async(req,res)=>{
   const result=await col("p2p_offers").insertOne(offer);res.status(201).json({ok:true,id:String(result.insertedId)});
  }catch(e){console.error("create offer",e);res.status(500).json({error:"Could not send offer."});}
 });
+app.patch("/api/offers/:id",requireTelegram,async(req,res)=>{
+ if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid offer ID."});
+ const amount=safePrice(req.body.amount);if(!amount)return res.status(400).json({error:"Enter a valid positive offer amount."});
+ try{const r=await col("p2p_offers").updateOne({_id:new ObjectId(req.params.id),buyer_id:req.telegramUser.id,status:"pending",expires_at:{$gt:now()}},{$set:{amount,updated_at:now()}});
+ if(!r.modifiedCount)return res.status(404).json({error:"Pending offer not found, expired, or no longer yours."});res.json({ok:true,amount});
+ }catch(e){console.error("edit offer",e);res.status(500).json({error:"Could not update offer amount."});}
+});
 app.post("/api/offers/:id/withdraw",requireTelegram,async(req,res)=>{
  if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid offer ID."});
  try{const r=await col("p2p_offers").updateOne({_id:new ObjectId(req.params.id),buyer_id:req.telegramUser.id,status:"pending",expires_at:{$gt:now()}},{$set:{status:"withdrawn",updated_at:now()}});
