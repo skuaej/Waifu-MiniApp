@@ -144,6 +144,73 @@ app.get("/api/transactions",requireTelegram,async(req,res)=>{
   })));
  }catch(e){console.error("transactions",e);res.status(500).json({error:"Could not load transaction history."});}
 });
+// Direct marketplace offers; pending offers expire after 24 hours.
+app.get("/api/offers",requireTelegram,async(req,res)=>{
+ try{
+  const userId=req.telegramUser.id;
+  await col("p2p_offers").updateMany({status:"pending",expires_at:{$lte:now()}},{$set:{status:"expired",updated_at:now()}});
+  const rows=await col("p2p_offers").find({$or:[{buyer_id:userId},{seller_id:userId}]}).sort({created_at:-1}).limit(300).toArray();
+  const ids=[...new Set(rows.flatMap(x=>[Number(x.buyer_id),Number(x.seller_id)]).filter(Number.isSafeInteger))];
+  const players=ids.length?await col("user_collection_lmaoooo").find({id:{$in:ids}}).toArray():[];
+  const names=new Map(players.map(p=>[Number(p.id),cleanName(p.first_name||p.name||p.username||p.firstName||"Player")]));
+  res.json(rows.map(x=>({...x,buyer_name:x.buyer_name||names.get(Number(x.buyer_id))||"Unknown player",seller_name:x.seller_name||names.get(Number(x.seller_id))||"Unknown player"})));
+ }catch(e){console.error("offers",e);res.status(500).json({error:"Could not load offers."});}
+});
+app.post("/api/listings/:id/offers",requireTelegram,async(req,res)=>{
+ const buyerId=req.telegramUser.id,amount=safePrice(req.body.amount);
+ if(!amount)return res.status(400).json({error:"Enter a valid positive offer."});
+ try{
+  const listing=await col("p2p_listings").findOne({listing_id:req.params.id,status:"active"});
+  if(!listing)return res.status(404).json({error:"Listing is no longer available."});
+  if(Number(listing.seller_id)===buyerId)return res.status(400).json({error:"You cannot offer on your own listing."});
+  const existing=await col("p2p_offers").findOne({listing_id:listing.listing_id,buyer_id:buyerId,status:"pending",expires_at:{$gt:now()}});
+  if(existing)return res.status(409).json({error:"You already have a pending offer for this listing. Withdraw it before sending another."});
+  const offer={listing_id:listing.listing_id,char_id:listing.char_id,character:listing.character,listing_price:listing.price,amount,buyer_id:buyerId,buyer_name:cleanName(req.telegramUser.first_name||req.telegramUser.username),seller_id:Number(listing.seller_id),seller_name:cleanName(listing.seller_name),status:"pending",created_at:now(),expires_at:plus24h()};
+  const result=await col("p2p_offers").insertOne(offer);res.status(201).json({ok:true,id:String(result.insertedId)});
+ }catch(e){console.error("create offer",e);res.status(500).json({error:"Could not send offer."});}
+});
+app.post("/api/offers/:id/withdraw",requireTelegram,async(req,res)=>{
+ if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid offer ID."});
+ try{const r=await col("p2p_offers").updateOne({_id:new ObjectId(req.params.id),buyer_id:req.telegramUser.id,status:"pending",expires_at:{$gt:now()}},{$set:{status:"withdrawn",updated_at:now()}});
+ if(!r.modifiedCount)return res.status(404).json({error:"Pending offer not found or no longer yours."});res.json({ok:true});
+ }catch(e){console.error("withdraw offer",e);res.status(500).json({error:"Could not withdraw offer."});}
+});
+app.post("/api/offers/:id/decline",requireTelegram,async(req,res)=>{
+ if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid offer ID."});
+ try{const r=await col("p2p_offers").updateOne({_id:new ObjectId(req.params.id),seller_id:req.telegramUser.id,status:"pending",expires_at:{$gt:now()}},{$set:{status:"declined",updated_at:now()}});
+ if(!r.modifiedCount)return res.status(404).json({error:"Pending offer not found or no longer yours."});res.json({ok:true});
+ }catch(e){console.error("decline offer",e);res.status(500).json({error:"Could not decline offer."});}
+});
+app.post("/api/offers/:id/accept",requireTelegram,async(req,res)=>{
+ if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid offer ID."});
+ const sellerId=req.telegramUser.id,session=client.startSession();
+ try{
+  let receipt=null;
+  await session.withTransaction(async()=>{
+   const offer=await col("p2p_offers").findOne({_id:new ObjectId(req.params.id),seller_id:sellerId,status:"pending",expires_at:{$gt:now()}},{session});
+   if(!offer)throw Object.assign(new Error("Pending offer not found or expired."),{status:404});
+   const listing=await col("p2p_listings").findOne({listing_id:offer.listing_id,status:"active",seller_id:sellerId},{session});
+   if(!listing)throw Object.assign(new Error("This listing is no longer available."),{status:409});
+   const buyerId=Number(offer.buyer_id),price=safePrice(offer.amount);
+   const seller=await col("user_collection_lmaoooo").findOne({id:sellerId},{session});
+   const buyer=await col("user_collection_lmaoooo").findOne({id:buyerId},{session});
+   if(!seller||!buyer||!ownedCharacter(seller,offer.char_id))throw Object.assign(new Error("Buyer or seller collection is unavailable."),{status:409});
+   if(!price||Number(buyer.balance||0)<price)throw Object.assign(new Error("Buyer does not have enough Grabium to complete this offer."),{status:409});
+   const claimed=await col("p2p_offers").updateOne({_id:offer._id,status:"pending",expires_at:{$gt:now()}},{$set:{status:"accepted",accepted_at:now()}},{session});
+   if(!claimed.modifiedCount)throw Object.assign(new Error("This offer has already been handled."),{status:409});
+   const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,characters:{$elemMatch:{id:offer.char_id}}},{$pull:{characters:{id:offer.char_id}},$inc:{balance:price}},{session});
+   if(!pull.modifiedCount)throw Object.assign(new Error("Seller no longer owns this character."),{status:409});
+   const debit=await col("user_collection_lmaoooo").updateOne({id:buyerId,balance:{$gte:price}},{$push:{characters:listing.character},$inc:{balance:-price}},{session});
+   if(!debit.modifiedCount)throw Object.assign(new Error("Buyer balance changed; offer was not completed."),{status:409});
+   await col("p2p_listings").updateOne({_id:listing._id,status:"active"},{$set:{status:"sold",buyer_id:buyerId,buyer_name:offer.buyer_name,sold_at:now(),sold_price:price}},{session});
+   await col("p2p_offers").updateMany({listing_id:offer.listing_id,_id:{$ne:offer._id},status:"pending"},{$set:{status:"declined",updated_at:now()}},{session});
+   receipt={character:listing.character,price};
+  });
+  res.json({ok:true,receipt});
+ }catch(e){console.error("accept offer",e.message);res.status(e.status||500).json({error:e.status?e.message:"Could not complete offer safely."});}
+ finally{await session.endSession();}
+});
+
 app.get("/api/filters",requireTelegram,async(_req,res)=>{
  try{const config=await col("waifu_app_config").findOne({_id:"filters"});res.json(config?.types?config:{types:["Chibi","Royalty","Chinese","Assembly","Kimono","Maid","School","Bunny","Egypt","Wedding","Nun","Pirate","Nurses","Angelic","Police","Shinobi","Kitty","Athletic","Gothic","Yakuza","First Nation","Halloween","Christmas","Knight","Shogun","Exotic"],rarities:["Common","Uncommon","Medium","Rare","Legendary","Mystical","Divine","CrossVerse","Cataphract","Supreme"]});}
  catch(e){res.status(500).json({error:"Could not load filters."});}
