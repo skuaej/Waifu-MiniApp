@@ -45,6 +45,14 @@ button:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.38)
 .overlay{background:rgba(0,0,0,.78);backdrop-filter:blur(8px)}
 .empty{border-color:rgba(255,255,255,.25)}
 
+/* Final black-and-white glass treatment */
+body{background:radial-gradient(ellipse at 50% -20%,#242424 0%,#090909 52%,#000 100%);color:#fff}
+.card,.dialog,.wallet,.brandmark,.search,.filterrow select,.field input,button{border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 10px 30px rgba(0,0,0,.22)}
+.card,.dialog{background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.035));}
+button{background:rgba(255,255,255,.07);color:#fff}
+.primary{background:linear-gradient(135deg,#fff,#dcdcdc)!important;color:#050505!important;border-color:#fff!important}
+.wallet{background:rgba(255,255,255,.09);color:#fff}
+.status{color:#c8c8c8}
 </style>
 </head>
 <body>
@@ -124,7 +132,7 @@ function makeCard(item,caption="",mode=""){
  const badge=document.createElement("span");badge.className="rarity";badge.textContent=rarityMark(item.rarity);el.append(badge);
  const info=document.createElement("div");info.className="info";const n=document.createElement("div");n.className="name";n.textContent=item.name||item.character_name||"Character";
  const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.anime||"";
- const meta=document.createElement("div");meta.className="meta";const price=document.createElement("span");price.className="price";const p=item.offer??item.price??item.amount;price.textContent=p!=null?"₲ "+p:"";
+ const meta=document.createElement("div");meta.className="meta";const price=document.createElement("span");price.className="price";const p=item.offer??item.price??item.amount;price.textContent=p!=null?"Slice Coins "+p:"";
  const id=document.createElement("span");id.className="id";id.textContent=item.id!=null?"#"+item.id:(item.character_id!=null?"#"+item.character_id:"");
  meta.append(price,id);info.append(n,cap,meta);el.append(info);
  el.addEventListener("click",()=>showDetails(item,mode));return el;
@@ -162,7 +170,7 @@ function render(){
  let deals=state.deals;
  if(!deals.length)empty($("dealGrid"),"No Daily Deals loaded yet.");else renderPaged("dealGrid",deals,x=>{
   const c=normalizeCharacter(x,chars),catalogMatch=chars.find(ch=>normalizedId(ch.id)===normalizedId(x.id)),cardData={...c,...x,name:c.name,img_url:catalogMatch?.img_url||c.img_url||x.img_url,img_fallback_url:catalogMatch?.img_fallback_url||c.img_fallback_url||x.img_fallback_url},card=makeCard(cardData,"Globally grabbed "+Number(x.globalGrabCount||0)+" times","deal");
-  const claim=document.createElement("button");claim.className="primary wide";claim.textContent="Claim · ₲ "+Number(x.price||0);claim.disabled=Number(state.dailyMeta?.remainingClaims||0)<=0;claim.onclick=async e=>{e.stopPropagation();try{const result=await api("deals/"+encodeURIComponent(x.id)+"/claim",{method:"POST",body:"{}"});state.dailyMeta={...state.dailyMeta,claims:result.claims,remainingClaims:result.remainingClaims};$("wallet").textContent="◉ ₲ "+result.balance;await loadDailyDeals();$("status").textContent="Character claimed successfully."}catch(err){$("status").textContent=err.message;}};card.append(claim);return card;
+  const claim=document.createElement("button");claim.className="primary wide";claim.textContent="Claim · Slice Coins "+Number(x.price||0);claim.disabled=Number(state.dailyMeta?.remainingClaims||0)<=0;claim.onclick=async e=>{e.stopPropagation();try{const result=await api("deals/"+encodeURIComponent(x.id)+"/claim",{method:"POST",body:"{}"});state.dailyMeta={...state.dailyMeta,claims:result.claims,remainingClaims:result.remainingClaims};$("wallet").textContent="◉ Slice Coins "+result.balance;await loadDailyDeals();$("status").textContent="Character claimed successfully."}catch(err){$("status").textContent=err.message;}};card.append(claim);return card;
  },"deals");
  const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
  const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
@@ -182,7 +190,7 @@ async function shareListing(item){
  const name=item.name||item.character_name||"Character";
  const anime=item.anime||"";
  const price=item.price??item.offer??"";
- const textBody=[name,anime?"· "+anime:"",price!==""?"₲ "+price:"","View this marketplace listing:"].filter(Boolean).join(" ");
+ const textBody=[name,anime?"· "+anime:"",price!==""?"Slice Coins "+price:"","View this marketplace listing:"].filter(Boolean).join(" ");
  const src=imageUrl(item);
  try{
   if(src&&navigator.share&&navigator.canShare&&typeof File!=="undefined"){
@@ -207,7 +215,7 @@ async function shareListing(item){
 }
 function openOfferDialog(item){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
- const d=document.createElement("div");d.className="dialog";const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent="Make an offer";const p=document.createElement("p");p.textContent=(item.name||item.character?.name||"Character")+" · Listed for ₲ "+item.price;body.append(h,p);
+ const d=document.createElement("div");d.className="dialog";const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent="Make an offer";const p=document.createElement("p");p.textContent=(item.name||item.character?.name||"Character")+" · Listed for Slice Coins "+item.price;body.append(h,p);
  const field=document.createElement("input");field.type="number";field.min="1";field.max="1000000000";field.placeholder="Your offer in Slice Coins";field.className="search";body.append(field);
  const send=document.createElement("button");send.className="primary wide";send.textContent="Send offer";send.onclick=async()=>{try{if(!field.value)throw Error("Enter an offer amount.");await api("listings/"+encodeURIComponent(item.listing_id)+"/offers",{method:"POST",body:JSON.stringify({amount:field.value})});root.replaceChildren();$("status").textContent="Offer sent. It expires in 24 hours.";await load()}catch(e){$("status").textContent=e.message}};body.append(send);d.append(body);overlay.append(d);root.append(overlay);
 }
@@ -238,8 +246,8 @@ function showDetails(item,mode){
  const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);
  const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
  if(item.seller_name||item.buyer_name){const p=document.createElement("p");p.textContent=item.buyer_name?"Sold to "+item.buyer_name:"Listed by "+item.seller_name;body.append(p)}
- if(item.price!=null){const p=document.createElement("p");p.textContent="Listing price: ₲ "+item.price;body.append(p)}
- if(item.offer!=null){const p=document.createElement("p");p.textContent="Offer: ₲ "+item.offer;body.append(p)}
+ if(item.price!=null){const p=document.createElement("p");p.textContent="Listing price: Slice Coins "+item.price;body.append(p)}
+ if(item.offer!=null){const p=document.createElement("p");p.textContent="Offer: Slice Coins "+item.offer;body.append(p)}
  const addButton=(label,cls,fn)=>{const b=document.createElement("button");b.className=(cls||"")+" wide";b.textContent=label;b.onclick=fn;body.append(b)};
  const field=(label,value,type="number")=>{const wrap=document.createElement("label");wrap.className="field";wrap.textContent=label;const input=document.createElement("input");input.type=type;input.value=value||"";input.min="1";input.required=true;wrap.append(input);body.append(wrap);return input};
  if(mode==="collection"){addButton("List for sale","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("Listing price in Slice Coins");addButton("Publish listing","primary",async()=>{try{await api("listings",{method:"POST",body:JSON.stringify({characterId:item.id,price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})})}
@@ -248,7 +256,7 @@ function showDetails(item,mode){
   addButton("Edit price","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("New listing price",item.price);addButton("Save price","primary",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"PATCH",body:JSON.stringify({price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})});
   addButton("Remove listing","",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"DELETE"});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}});
  }else if(mode==="listing"){
-  addButton("Buy now","primary",async()=>{if(!confirm("Buy this character for ₲ "+item.price+"?"))return;try{await api("listings/"+encodeURIComponent(item.listing_id)+"/buy",{method:"POST",body:"{}"});root.replaceChildren();$("status").textContent="Purchase complete.";await load()}catch(e){$("status").textContent=e.message}});
+  addButton("Buy now","primary",async()=>{if(!confirm("Buy this character for Slice Coins "+item.price+"?"))return;try{await api("listings/"+encodeURIComponent(item.listing_id)+"/buy",{method:"POST",body:"{}"});root.replaceChildren();$("status").textContent="Purchase complete.";await load()}catch(e){$("status").textContent=e.message}});
  }
  d.append(body);overlay.append(d);root.append(overlay)
 }
@@ -265,7 +273,7 @@ function openSubmitDialog(kind){
 async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
  try{const [boot,filters,transactions,offers]=await Promise.all([api("bootstrap"),api("filters"),api("transactions"),api("offers")]);state.boot=boot;state.transactions=transactions||[];state.offers=offers||[];state.filters=filters||{};
- state.visible={deals:14,market:14,collection:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
+ state.visible={deals:14,market:14,collection:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ Slice Coins "+balance;
  const catalogue=boot.characters||[],owned=(boot.player?.characters||boot.player?.collection||[]).map(x=>normalizeCharacter(x,catalogue));const rarities=[...(state.filters.rarities||[]),...catalogue.map(x=>x.rarity),...owned.map(x=>x.rarity)];const events=[...(state.filters.types||[]),...catalogue.flatMap(x=>[x.event,x.type]),...owned.flatMap(x=>[x.event,x.type])];fillSelect("marketRarity",rarities);fillSelect("collectionRarity",rarities);fillSelect("marketEvent",events);fillSelect("collectionEvent",events);
  $("status").textContent="Connected to Telegram · Data synced";render();renderOffers();const listingParam=new URLSearchParams(location.search).get("listing");if(listingParam){const shared=(boot.listings||[]).find(x=>String(x.listing_id)===listingParam);if(shared){switchTab("market");showDetails(shared,"listing")}}
  if(state.tab==="deals")await loadDailyDeals();await loadBirdStatus();
