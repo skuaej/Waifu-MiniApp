@@ -9,7 +9,9 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 const PORT = Number(process.env.PORT || 3000);
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || process.env.TOKEN || "";
-const MONGODB_URI = process.env.MONGODB_URI || process.env.MONGO_URL || "";\nconst MONGODB_DB = process.env.MONGODB_DB || process.env.DB_NAME || "";\nconst client = new MongoClient(MONGODB_URI);
+const MONGODB_URI = process.env.MONGODB_URI || process.env.MONGO_URL || "";
+const MONGODB_DB = process.env.MONGODB_DB || process.env.DB_NAME || "";
+const client = new MongoClient(MONGODB_URI);
 let db, dbReady = false;
 
 const col = name => db.collection(name);
