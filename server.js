@@ -164,7 +164,7 @@ function publicListing(item,userId,catalogById){
     : ((savedImage.startsWith("http://")||savedImage.startsWith("https://"))
         ? savedImage : (catalogImage||savedImage));
   const character={...base,...saved,img_url:preferredImage,img_fallback_url:imageFallbackFrom(saved)||imageFallbackFrom(base)};
-  return {...item,character,expired:!!expired,name:character.name||"Character",img_url:preferredImage,anime:character.anime||"",rarity:character.rarity||""};
+  return {...item,character,expired:!!expired,name:character.name||"Character",img_url:preferredImage,anime:character.anime||"",rarity:character.rarity||"",event:character.event||character.type||"",type:character.type||character.event||""};
 }
 // Serve Telegram photo file_ids stored by the original Pyrogram bot.
 app.get("/api/image/:fileId",async(req,res)=>{
@@ -206,6 +206,18 @@ app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
   res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters:characters.map(normalizeCatalogImage),player,listings:rawListings.map(x=>publicListing(x,userId,catalogById))});
  }catch(e){console.error("bootstrap",e);res.status(500).json({error:"Could not load game data."});}
 });
+app.get("/api/listings/:id",requireTelegram,async(req,res)=>{
+ try{
+  const item=await col("p2p_listings").findOne({listing_id:req.params.id});
+  if(!item)return res.status(404).json({error:"Marketplace listing was not found."});
+  const charId=item.char_id??item.character?.id;
+  const keys=[...new Set([charId,item.character?.id].filter(v=>v!=null).flatMap(v=>[String(v),...(Number.isFinite(Number(v))?[Number(v)]:[])]))];
+  const catalogue=keys.length?await col("anime_characters_lol").find({id:{$in:keys}}).toArray():[];
+  const catalogById=new Map(catalogue.map(c=>[normalizeCharId(c.id),c]));
+  res.json(publicListing(item,req.telegramUser.id,catalogById));
+ }catch(e){console.error("shared listing",e);res.status(500).json({error:"Could not load this marketplace listing."});}
+});
+
 // Player-specific Daily Deals are generated only when that player opens this page.
 app.get("/api/deals",requireTelegram,async(req,res)=>{
  const userId=req.telegramUser.id,day=istDayKey(),expiresAt=nextIstMidnight(day);
@@ -342,8 +354,20 @@ app.post("/api/offers/:id/accept",requireTelegram,async(req,res)=>{
 });
 
 app.get("/api/filters",requireTelegram,async(_req,res)=>{
- try{const config=await col("waifu_app_config").findOne({_id:"filters"});res.json(config?.types?config:{types:["Chibi","Royalty","Chinese","Assembly","Kimono","Maid","School","Bunny","Egypt","Wedding","Nun","Pirate","Nurses","Angelic","Police","Shinobi","Kitty","Athletic","Gothic","Yakuza","First Nation","Halloween","Christmas","Knight","Shogun","Exotic"],rarities:["Common","Uncommon","Medium","Rare","Legendary","Mystical","Divine","CrossVerse","Cataphract","Supreme"]});}
- catch(e){res.status(500).json({error:"Could not load filters."});}
+ try{
+  const [config,catalogue,listings]=await Promise.all([
+   col("waifu_app_config").findOne({_id:"filters"}),
+   col("anime_characters_lol").find({}, {projection:{rarity:1,event:1,type:1,events:1}}).limit(10000).toArray(),
+   col("p2p_listings").find({status:"active"},{projection:{character:1}}).limit(1000).toArray()
+  ]);
+  const defaults={types:["Chibi","Royalty","Chinese","Assembly","Kimono","Maid","School","Bunny","Egypt","Wedding","Nun","Pirate","Nurses","Angelic","Police","Shinobi","Kitty","Athletic","Gothic","Yakuza","First Nation","Halloween","Christmas","Knight","Shogun","Exotic"],rarities:["Common","Uncommon","Medium","Rare","Legendary","Mystical","Divine","CrossVerse","Cataphract","Supreme"]};
+  const labels=value=>value==null?[]:Array.isArray(value)?value.flatMap(labels):typeof value==="string"||typeof value==="number"?[String(value).trim()].filter(Boolean):[];
+  const unique=values=>{const seen=new Set();return values.filter(v=>{const key=String(v).normalize("NFKD").replace(/[^a-z0-9]/gi,"").toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.localeCompare(b));};
+  const docs=[...catalogue,...listings.map(x=>x.character||{})];
+  const types=unique([...(config?.types||defaults.types),...docs.flatMap(x=>[...labels(x.event),...labels(x.type),...labels(x.events)])]);
+  const rarities=unique([...(config?.rarities||defaults.rarities),...docs.flatMap(x=>labels(x.rarity))]);
+  res.json({types,rarities});
+ }catch(e){console.error("filters",e);res.status(500).json({error:"Could not load filters."});}
 });
 
 // Create a marketplace listing from a character the authenticated player owns.
