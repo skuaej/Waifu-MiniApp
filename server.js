@@ -219,7 +219,7 @@ app.get("/api/deals",requireTelegram,async(req,res)=>{
    catch(e){if(e.code!==11000)throw e;daily=await dealsCol.findOne(key);}
   }
   if(!daily)return res.status(500).json({error:"Could not create today's deals."});
-  res.json({...daily,remainingClaims:Math.max(0,2-Number(daily.claims||0))});
+  res.json({...daily,characters:(daily.characters||[]).map(normalizeCatalogImage),remainingClaims:Math.max(0,2-Number(daily.claims||0))});
  }catch(e){console.error("daily deals",e);res.status(500).json({error:"Could not load daily deals."});}
 });
 app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
