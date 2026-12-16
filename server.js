@@ -192,7 +192,7 @@ app.get("/api/deals",requireTelegram,async(req,res)=>{
    const characters=chosen.map(character=>{
     const globalGrabCount=counts.get(String(character.id))||0;
     const pricing=dealPrice(character,globalGrabCount);
-    return {...normalizeCatalogImage(character),globalGrabCount,...pricing};
+    return {...character,globalGrabCount,...pricing};
    });
    const doc={...key,characters,claims:0,claimedCharacterIds:[],createdAt:now(),expiresAt};
    try{await dealsCol.insertOne(doc);daily=doc;}
@@ -218,7 +218,8 @@ app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
    if(!price||Number(player.balance||0)<price)throw Object.assign(new Error("Not enough Grabium for this character."),{status:409});
    const counted=await dealsCol.updateOne({userId,day,claims:{$lt:2},claimedCharacterIds:{$ne:String(req.params.characterId)}},{$inc:{claims:1},$addToSet:{claimedCharacterIds:String(req.params.characterId)}},{session});
    if(!counted.modifiedCount)throw Object.assign(new Error("Daily claim limit reached or character already claimed."),{status:429});
-   const debit=await col("user_collection_lmaoooo").updateOne({id:userId,balance:{$gte:price}},{$inc:{balance:-price},$push:{characters:characterDeal}},{session});
+   const {globalGrabCount,basePrice,adjustment,price:dailyPrice,...ownedCharacter}=characterDeal;
+   const debit=await col("user_collection_lmaoooo").updateOne({id:userId,balance:{$gte:price}},{$inc:{balance:-price},$push:{characters:ownedCharacter}},{session});
    if(!debit.modifiedCount)throw Object.assign(new Error("Your balance changed; claim was not completed."),{status:409});
    receipt={character:characterDeal,price,balance:Number(player.balance||0)-price,claims:Number(daily.claims||0)+1,remainingClaims:Math.max(0,1-Number(daily.claims||0))};
   });
