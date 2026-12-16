@@ -66,20 +66,24 @@ const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const initData=tg?.initData||"",headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all"};
 const text=(v)=>v==null?"":String(v);
+function normalizedId(v){return text(v).trim().replace(/^0+(?=\\d)/,"").toLowerCase()}
+function normalizedLabel(v){return text(v).normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase()}
 function normalizeCharacter(x,characters=[]){
+ const key=x&&typeof x==="object"?(x.character_id??x.id??x.characterId??x.name??x.character_name):x;
+ const match=characters.find(c=>normalizedId(c.id)===normalizedId(key)||normalizedLabel(c.name)===normalizedLabel(key));
  if(x&&typeof x==="object"){
-  const key=x.character_id??x.id??x.characterId??x.name??x.character_name;
-  const match=characters.find(c=>String(c.id)===String(key)||String(c.name).toLowerCase()===String(key??"").toLowerCase());
-  return {...(match||{}),...x,name:x.name||x.character_name||match?.name||"Character",img_url:x.img_url||x.image_url||x.image||match?.img_url||"",anime:x.anime||match?.anime||"",rarity:x.rarity||match?.rarity||"",id:x.id??match?.id};
+  return {...(match||{}),...x,name:x.name||x.character_name||match?.name||"Character",
+   img_url:x.img_url||x.image_url||x.image||x.img||match?.img_url||match?.image_url||"",
+   anime:x.anime||match?.anime||"",rarity:x.rarity||match?.rarity||"",
+   event:x.event||x.type||match?.event||match?.type||"",id:x.id??match?.id};
  }
- const match=characters.find(c=>String(c.id)===String(x)||String(c.name).toLowerCase()===String(x).toLowerCase());
  return match?{...match}: {name:text(x)||"Character",id:text(x)};
 }
 function imageUrl(x){return x.img_url||x.image_url||x.image||x.img||""}
 function rarityMark(r){const s=text(r).toLowerCase();if(s.includes("divine")||s.includes("supreme"))return "🔴";if(s.includes("legend")||s.includes("myst"))return "🟡";if(s.includes("rare")||s.includes("cross"))return "🔵";return "🟠"}
 function makeCard(item,caption="",mode=""){
  const el=document.createElement("article");el.className="card";
- const src=imageUrl(item);if(src){const im=document.createElement("img");im.className="cover";im.loading="lazy";im.src=src;im.alt=item.name||"Character";im.onerror=()=>{im.replaceWith(Object.assign(document.createElement("div"),{className:"placeholder",textContent:"✦"}))};el.append(im)}else{const ph=document.createElement("div");ph.className="placeholder";ph.textContent="✦";el.append(ph)}
+ const src=imageUrl(item);if(src){const im=document.createElement("img");im.className="cover";im.loading="lazy";im.referrerPolicy="no-referrer";im.src=src;im.alt=item.name||"Character";im.onerror=()=>{im.replaceWith(Object.assign(document.createElement("div"),{className:"placeholder",textContent:"✦"}))};el.append(im)}else{const ph=document.createElement("div");ph.className="placeholder";ph.textContent="✦";el.append(ph)}
  const badge=document.createElement("span");badge.className="rarity";badge.textContent=rarityMark(item.rarity);el.append(badge);
  const info=document.createElement("div");info.className="info";const n=document.createElement("div");n.className="name";n.textContent=item.name||item.character_name||"Character";
  const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.anime||"";
@@ -92,11 +96,11 @@ function empty(node,msg){node.replaceChildren();const e=document.createElement("
 async function api(path,options={}){const r=await fetch("/api/"+path,{...options,headers:{...headers,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Request failed");return data}
 function switchTab(tab){state.tab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
-function fillSelect(id,values){const sel=$(id);const first=sel.options[0];sel.replaceChildren(first);values.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)})}
+function fillSelect(id,values){const sel=$(id);const first=sel.options[0];sel.replaceChildren(first);[...new Set((values||[]).filter(Boolean).map(v=>text(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)})}
 function filtersApply(items,searchId,rarityId,eventId,sortId){
  let a=[...items],q=text($(searchId)?.value).trim().toLowerCase(),r=$(rarityId)?.value||"",ev=$(eventId)?.value||"";
  if(q)a=a.filter(x=>[x.name,x.character_name,x.anime,x.id,x.character_id].some(v=>text(v).toLowerCase().includes(q)));
- if(r)a=a.filter(x=>text(x.rarity)===r);if(ev)a=a.filter(x=>text(x.event||x.type)===ev);
+ if(r)a=a.filter(x=>normalizedLabel(x.rarity)===normalizedLabel(r));if(ev)a=a.filter(x=>[x.event,x.type,x.anime,x.rarity].some(v=>normalizedLabel(v).includes(normalizedLabel(ev))));
  if(sortId){const s=$(sortId).value;if(s==="low")a.sort((x,y)=>Number(x.price??x.offer??0)-Number(y.price??y.offer??0));if(s==="high")a.sort((x,y)=>Number(y.price??y.offer??0)-Number(x.price??x.offer??0));}
  return a;
 }
@@ -148,7 +152,7 @@ async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
  try{const [boot,deals,requests,filters,transactions]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.filters=filters||{};
  const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
- fillSelect("marketRarity",state.filters.rarities||[]);fillSelect("collectionRarity",state.filters.rarities||[]);fillSelect("marketEvent",state.filters.types||[]);fillSelect("collectionEvent",state.filters.types||[]);
+ const catalogue=boot.characters||[],owned=(boot.player?.characters||boot.player?.collection||[]).map(x=>normalizeCharacter(x,catalogue));const rarities=[...(state.filters.rarities||[]),...catalogue.map(x=>x.rarity),...owned.map(x=>x.rarity)];const events=[...(state.filters.types||[]),...catalogue.flatMap(x=>[x.event,x.type]),...owned.flatMap(x=>[x.event,x.type])];fillSelect("marketRarity",rarities);fillSelect("collectionRarity",rarities);fillSelect("marketEvent",events);fillSelect("collectionEvent",events);
  $("status").textContent="Connected to Telegram · Data synced";render();
  }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","requestGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
 }
