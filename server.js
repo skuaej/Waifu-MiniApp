@@ -41,13 +41,19 @@ function normalizeCharId(value){return String(value??"").trim().replace(/^0+(?=\
 function ownedCharacter(player,charId){
   return (player?.characters||[]).find(c=>normalizeCharId(c?.id)===normalizeCharId(charId))||null;
 }
+function imageFrom(doc){
+  const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.media?.url,doc?.images?.[0]?.url,doc?.images?.[0]];
+  const found=candidates.find(v=>typeof v==="string"&&/^https?:\/\//i.test(v.trim()));
+  return found?found.trim():"";
+}
+function normalizeCatalogImage(doc){return {...doc,img_url:imageFrom(doc)};}
 function mergeOwnedWithCatalog(owned, catalog){
-  const byId=new Map(catalog.map(c=>[normalizeCharId(c.id),c]));
+  const byId=new Map(catalog.map(c=>[normalizeCharId(c.id),normalizeCatalogImage(c)]));
   return (Array.isArray(owned)?owned:[]).map(entry=>{
     if(!entry||typeof entry!=="object")return entry;
     const base=byId.get(normalizeCharId(entry.id))||{};
     return {...base,...entry,
-      img_url:entry.img_url||entry.image_url||entry.image||base.img_url||base.image_url||"",
+      img_url:imageFrom(entry)||imageFrom(base),
       vid_url:entry.vid_url||base.vid_url||"",
       name:entry.name||base.name||"Character",
       anime:entry.anime||base.anime||"",
@@ -73,7 +79,7 @@ app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
    col("p2p_listings").find({status:"active"}).sort({created_at:-1}).limit(300).toArray()
   ]);
   if(player){player.characters=mergeOwnedWithCatalog(player.characters,characters);}
-  res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters,player,listings:rawListings.map(x=>publicListing(x,userId))});
+  res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters:characters.map(normalizeCatalogImage),player,listings:rawListings.map(x=>publicListing(x,userId))});
  }catch(e){console.error("bootstrap",e);res.status(500).json({error:"Could not load game data."});}
 });
 app.get("/api/deals",requireTelegram,async(_req,res)=>{
