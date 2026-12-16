@@ -202,7 +202,7 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
    if(!pull.modifiedCount)throw Object.assign(new Error("Seller no longer owns this character."),{status:409});
    const debit=await col("user_collection_lmaoooo").updateOne({id:buyerId,balance:{$gte:price}},{$push:{characters:listing.character},$inc:{balance:-price}},{session});
    if(!debit.modifiedCount)throw Object.assign(new Error("Insufficient balance or account changed. Try again."),{status:409});
-   await col("p2p_listings").updateOne({_id:listing._id,status:"processing"},{$set:{status:"sold",buyer_id:buyerId,sold_at:now()}},{session});
+   await col("p2p_listings").updateOne({_id:listing._id,status:"processing"},{$set:{status:"sold",buyer_id:buyerId,buyer_name:cleanName(req.telegramUser.first_name||req.telegramUser.username||"Player"),sold_at:now()}},{session});
    receipt={character:listing.character,price,sellerId};
   });
   res.json({ok:true,receipt});
