@@ -144,6 +144,16 @@ async function globalGrabCounts(characters){
  return new Map(rows.map(x=>[String(x._id),Number(x.count)||0]));
 }
 
+function mergeDealWithCatalog(deal,catalogById){
+  const base=normalizeCatalogImage(catalogById.get(normalizeCharId(deal?.id))||{});
+  const dealImage=imageFrom(deal), catalogImage=imageFrom(base);
+  const preferredImage=deal?.img_url_format==="bot_api"
+    ? (dealImage||catalogImage)
+    : ((dealImage.startsWith("http://")||dealImage.startsWith("https://"))
+        ? dealImage : (catalogImage||dealImage));
+  return {...base,...deal,img_url:preferredImage,
+    img_fallback_url:imageFallbackFrom(deal)||imageFallbackFrom(base)};
+}
 function publicListing(item,userId,catalogById){
   const created=item.created_at||item.createdAt;
   const expired=Number(item.seller_id)!==Number(userId)&&created&&Date.now()-new Date(created).getTime()>=86400000;
@@ -219,7 +229,9 @@ app.get("/api/deals",requireTelegram,async(req,res)=>{
    catch(e){if(e.code!==11000)throw e;daily=await dealsCol.findOne(key);}
   }
   if(!daily)return res.status(500).json({error:"Could not create today's deals."});
-  res.json({...daily,characters:(daily.characters||[]).map(normalizeCatalogImage),remainingClaims:Math.max(0,2-Number(daily.claims||0))});
+  const catalogue=await col("anime_characters_lol").find({}).limit(10000).toArray();
+  const catalogById=new Map(catalogue.map(c=>[normalizeCharId(c.id),c]));
+  res.json({...daily,characters:(daily.characters||[]).map(deal=>mergeDealWithCatalog(deal,catalogById)),remainingClaims:Math.max(0,2-Number(daily.claims||0))});
  }catch(e){console.error("daily deals",e);res.status(500).json({error:"Could not load daily deals."});}
 });
 app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
