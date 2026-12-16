@@ -61,7 +61,6 @@ app.get("/api/bootstrap", requireTelegram, async (req, res) => {
     const rawListings = await db.collection("p2p_listings").find({ status: "active" }).sort({ created_at: -1 }).limit(200).toArray();
     const now = Date.now();
     const listings = rawListings
-      .filter(item => item.seller_id === userId || !item.created_at || now - new Date(item.created_at).getTime() < 86400000)
       .map(item => ({
         ...item,
         name: item.character?.name || "Character",
