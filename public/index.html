@@ -55,6 +55,14 @@ button:hover{background:rgba(55,157,225,.3);border-color:rgba(160,222,255,.58)}
 .close{background:rgba(3,24,46,.78);color:#fff}
 .overlay{background:rgba(0,13,29,.76);backdrop-filter:blur(10px)}
 .empty{border-color:rgba(135,206,250,.35)}
+
+.zoom-viewer{position:fixed;inset:0;z-index:100;background:rgba(0,5,14,.96);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.zoom-viewer img{max-width:96vw;max-height:86vh;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none;will-change:transform}
+.zoom-controls{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;gap:8px;z-index:2}
+.zoom-controls button{width:42px;height:42px;padding:0;border-radius:50%;font-size:20px;background:rgba(20,80,130,.8)}
+.zoom-hint{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#d8efff;font-size:12px;pointer-events:none}
+.dialog>img{cursor:zoom-in}
+
 </style>
 </head>
 <body>
@@ -242,9 +250,30 @@ function renderOffers(){
   grid.append(card);
  });
 }
+function openZoomViewer(src,alt="Character"){
+ const viewer=document.createElement("div");viewer.className="zoom-viewer";
+ const img=document.createElement("img");img.src=src;img.alt=alt;img.draggable=false;
+ const controls=document.createElement("div");controls.className="zoom-controls";
+ const makeControl=(label,action)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-label",label);b.onclick=e=>{e.stopPropagation();action()};controls.append(b);return b};
+ let scale=1,tx=0,ty=0,startX=0,startY=0,dragging=false,pointers=new Map(),pinchStart=0,pinchScale=1;
+ const apply=()=>{img.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`};
+ const clamp=()=>{scale=Math.max(1,Math.min(5,scale));if(scale===1){tx=0;ty=0}};
+ const zoom=(factor)=>{scale*=factor;clamp();apply()};
+ makeControl("−",()=>zoom(.8));makeControl("+",()=>zoom(1.25));makeControl("↺",()=>{scale=1;tx=0;ty=0;apply()});makeControl("×",()=>viewer.remove());
+ const hint=document.createElement("div");hint.className="zoom-hint";hint.textContent="Pinch or use + / − to zoom · Drag to move · Double-tap to zoom";
+ viewer.append(img,controls,hint);
+ viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.remove()});
+ viewer.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?1.15:.87)},{passive:false});
+ viewer.addEventListener("pointerdown",e=>{viewer.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){dragging=true;startX=e.clientX-tx;startY=e.clientY-ty}else if(pointers.size===2){const pts=[...pointers.values()];pinchStart=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);pinchScale=scale;dragging=false}});
+ viewer.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const pts=[...pointers.values()],dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);scale=pinchScale*(dist/(pinchStart||dist));clamp();apply()}else if(dragging&&scale>1){tx=e.clientX-startX;ty=e.clientY-startY;apply()}});
+ const endPointer=e=>{pointers.delete(e.pointerId);if(!pointers.size)dragging=false};
+ viewer.addEventListener("pointerup",endPointer);viewer.addEventListener("pointercancel",endPointer);
+ let lastTap=0;img.addEventListener("click",()=>{const now=Date.now();if(now-lastTap<300){zoom(scale>1?1/scale:2)}lastTap=now});
+ document.body.append(viewer);
+}
 function showDetails(item,mode){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
- const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.alt=item.name||"Character";let triedFallback=false;im.onerror=()=>{if(!triedFallback&&item.img_fallback_url&&item.img_fallback_url!==im.src){triedFallback=true;im.src=item.img_fallback_url}};im.src=src;d.append(im)}
+ const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.alt=item.name||"Character";im.title="Tap to zoom";im.onclick=e=>{e.stopPropagation();openZoomViewer(im.currentSrc||im.src,im.alt)};let triedFallback=false;im.onerror=()=>{if(!triedFallback&&item.img_fallback_url&&item.img_fallback_url!==im.src){triedFallback=true;im.src=item.img_fallback_url}};im.src=src;d.append(im)}
  const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);
  const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
  if(item.seller_name||item.buyer_name){const p=document.createElement("p");p.textContent=item.buyer_name?"Sold to "+item.buyer_name:"Listed by "+item.seller_name;body.append(p)}
