@@ -60,7 +60,17 @@ function imageFrom(doc){
   const fileId=values.find(v=>/^[A-Za-z0-9_=-]{20,}$/.test(v));
   return fileId?"/api/image/"+encodeURIComponent(fileId):"";
 }
-function normalizeCatalogImage(doc){return {...doc,img_url:imageFrom(doc)};}
+function imageFallbackFrom(doc){
+ const keys=["file_id","fileId","image_file_id","telegram_file_id"];
+ for(const key of keys){const value=doc?.[key];if(typeof value==="string"&&/^[A-Za-z0-9_=-]{20,}$/.test(value.trim()))return "/api/image/"+encodeURIComponent(value.trim());}
+ for(const key of ["media","images","photos","img","image"]){
+  const value=doc?.[key],items=Array.isArray(value)?value:[value];
+  for(const item of items){if(item&&typeof item==="object")for(const field of keys){const id=item[field];if(typeof id==="string"&&/^[A-Za-z0-9_=-]{20,}$/.test(id.trim()))return "/api/image/"+encodeURIComponent(id.trim());}}
+ }
+ const raw=doc?.img_url||doc?.image_url||doc?.imageUrl||doc?.image||doc?.img;
+ return typeof raw==="string"&&/^[A-Za-z0-9_=-]{20,}$/.test(raw.trim())?"/api/image/"+encodeURIComponent(raw.trim()):"";
+}
+function normalizeCatalogImage(doc){return {...doc,img_url:imageFrom(doc),img_fallback_url:imageFallbackFrom(doc)};}
 function mergeOwnedWithCatalog(owned, catalog){
   const byId=new Map(catalog.map(c=>[normalizeCharId(c.id),normalizeCatalogImage(c)]));
   return (Array.isArray(owned)?owned:[]).map(entry=>{
@@ -71,7 +81,7 @@ function mergeOwnedWithCatalog(owned, catalog){
       ? (entryImage||catalogImage)
       : ((entryImage.startsWith("http://")||entryImage.startsWith("https://"))
           ? entryImage : (catalogImage||entryImage));
-    return {...base,...entry,img_url:preferredImage,
+    return {...base,...entry,img_url:preferredImage,img_fallback_url:imageFallbackFrom(entry)||imageFallbackFrom(base),
       vid_url:entry.vid_url||base.vid_url||"",
       name:entry.name||base.name||"Character",
       anime:entry.anime||base.anime||"",
@@ -143,7 +153,7 @@ function publicListing(item,userId,catalogById){
     ? (savedImage||catalogImage)
     : ((savedImage.startsWith("http://")||savedImage.startsWith("https://"))
         ? savedImage : (catalogImage||savedImage));
-  const character={...base,...saved,img_url:preferredImage};
+  const character={...base,...saved,img_url:preferredImage,img_fallback_url:imageFallbackFrom(saved)||imageFallbackFrom(base)};
   return {...item,character,expired:!!expired,name:character.name||"Character",img_url:preferredImage,anime:character.anime||"",rarity:character.rarity||""};
 }
 // Serve Telegram photo file_ids stored by the original Pyrogram bot.
