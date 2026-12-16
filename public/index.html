@@ -106,7 +106,8 @@ function render(){
  const listings=state.boot?.listings||[];
  let deals=state.deals;
  $("dealGrid").replaceChildren();deals.slice(0,10).forEach(x=>$("dealGrid").append(makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal")));if(!deals.length)empty($("dealGrid"),"No active deals right now.");
- const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));\n const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
+ const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
+ const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
  $("marketGrid").replaceChildren();market.forEach(x=>{const c=normalizeCharacter(x.character||x,chars);$("marketGrid").append(makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},(state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to player":"Bought from player"):(x.expired?"EXPIRED · ":"")+"Listed by "+(x.seller_name||x.player_name||"player")),state.marketMode==="browse"?"listing":"history"))});if(!market.length)empty($("marketGrid"),"No listings match these filters.");
  const colItems=state.collectionMode==="listings"?listings.filter(x=>x.seller_id===state.boot?.user?.id).map(x=>normalizeCharacter(x.character||x,chars)):owned;
  const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
@@ -124,7 +125,8 @@ function showDetails(item,mode){
  const addButton=(label,cls,fn)=>{const b=document.createElement("button");b.className=(cls||"")+" wide";b.textContent=label;b.onclick=fn;body.append(b)};
  const field=(label,value,type="number")=>{const wrap=document.createElement("label");wrap.className="field";wrap.textContent=label;const input=document.createElement("input");input.type=type;input.value=value||"";input.min="1";input.required=true;wrap.append(input);body.append(wrap);return input};
  if(mode==="collection"){addButton("List for sale","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("Listing price in Grabium");addButton("Publish listing","primary",async()=>{try{await api("listings",{method:"POST",body:JSON.stringify({characterId:item.id,price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})})}
- if(mode==="history"){const p=document.createElement("p");p.textContent="Completed transaction";body.append(p)}\n if(mode==="listing"&&Number(item.seller_id)===Number(state.boot?.user?.id)){
+ if(mode==="history"){const p=document.createElement("p");p.textContent="Completed transaction";body.append(p)}
+ if(mode==="listing"&&Number(item.seller_id)===Number(state.boot?.user?.id)){
   addButton("Edit price","primary",()=>{body.querySelectorAll("button").forEach(b=>b.remove());const price=field("New listing price",item.price);addButton("Save price","primary",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"PATCH",body:JSON.stringify({price:price.value})});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}})});
   addButton("Remove listing","",async()=>{try{await api("listings/"+encodeURIComponent(item.listing_id),{method:"DELETE"});root.replaceChildren();await load()}catch(e){$("status").textContent=e.message}});
  }else if(mode==="listing"){
