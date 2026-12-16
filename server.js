@@ -378,6 +378,9 @@ app.post("/api/listings",requireTelegram,async(req,res)=>{
   const player=await col("user_collection_lmaoooo").findOne({id:userId});
   const character=ownedCharacter(player,charId);
   if(!character)return res.status(404).json({error:"You do not own that character."});
+  const day=istDayKey(),dayStart=new Date(nextIstMidnight(day).getTime()-86400000);
+  const dailyListingCount=await col("p2p_listings").countDocuments({seller_id:userId,created_at:{$gte:dayStart}});
+  if(dailyListingCount>=20)return res.status(429).json({error:"Daily listing limit reached. You can create up to 20 listings per day. Try again after midnight IST."});
   const ownedCopies=(player.characters||[]).filter(c=>normalizeCharId(c?.id)===normalizeCharId(charId)).length;
   const activeCopies=await col("p2p_listings").countDocuments({seller_id:userId,char_id:charId,status:"active"});
   if(activeCopies>=ownedCopies)return res.status(409).json({error:"All copies of this character are already listed."});
