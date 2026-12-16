@@ -67,6 +67,12 @@ app.get("/api/requests",requireTelegram,async(_req,res)=>{
  try{res.json(await col("waifu_daily_requests").find({expiresAt:{$gt:now()},status:{$ne:"closed"}}).sort({createdAt:-1}).limit(100).toArray());}
  catch(e){console.error("requests",e);res.status(500).json({error:"Could not load requests."});}
 });
+app.get("/api/transactions",requireTelegram,async(req,res)=>{
+ try{
+  const rows=await col("p2p_listings").find({$or:[{seller_id:req.telegramUser.id,status:"sold"},{buyer_id:req.telegramUser.id,status:"sold"}]}).sort({sold_at:-1}).limit(100).toArray();
+  res.json(rows);
+ }catch(e){console.error("transactions",e);res.status(500).json({error:"Could not load transaction history."});}
+});
 app.get("/api/filters",requireTelegram,async(_req,res)=>{
  try{const config=await col("waifu_app_config").findOne({_id:"filters"});res.json(config?.types?config:{types:["Chibi","Royalty","Chinese","Assembly","Kimono","Maid","School","Bunny","Egypt","Wedding","Nun","Pirate","Nurses","Angelic","Police","Shinobi","Kitty","Athletic","Gothic","Yakuza","First Nation","Halloween","Christmas","Knight","Shogun","Exotic"],rarities:["Common","Uncommon","Medium","Rare","Legendary","Mystical","Divine","CrossVerse","Cataphract","Supreme"]});}
  catch(e){res.status(500).json({error:"Could not load filters."});}
