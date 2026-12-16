@@ -141,15 +141,44 @@ function render(){
  if(!deals.length)empty($("dealGrid"),"No active deals right now.");else renderPaged("dealGrid",deals,x=>makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal"),"deals");
  const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
  const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
- if(!market.length)empty($("marketGrid"),"No listings match these filters.");else renderPaged("marketGrid",market,x=>{const c=normalizeCharacter(x.character||x,chars);const who=state.marketMode==="sold"?(x.buyer_name||x.buyer_username||"Unknown player"):(x.seller_name||x.seller_username||x.player_name||"Unknown player");const caption=state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to "+who:"Bought from "+who):(x.expired?"EXPIRED · ":"")+"Listed by "+who;const card=makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},caption,state.marketMode==="browse"?"listing":"history");if(state.marketMode==="browse"&&Number(x.seller_id)!==Number(state.boot?.user?.id)&&!x.expired){const actions=document.createElement("div");actions.className="card-actions";const buy=document.createElement("button");buy.className="primary";buy.textContent="Buy";buy.onclick=e=>{e.stopPropagation();showDetails({...c,...x},"listing")};const offer=document.createElement("button");offer.textContent="Offer";offer.onclick=e=>{e.stopPropagation();openOfferDialog(x)};const copy=document.createElement("button");copy.className="copy";copy.textContent="Copy link";copy.onclick=e=>{e.stopPropagation();copyListingLink(x)};actions.append(buy,offer,copy);card.append(actions)}return card},"market");
+ if(!market.length)empty($("marketGrid"),"No listings match these filters.");else renderPaged("marketGrid",market,x=>{const c=normalizeCharacter(x.character||x,chars);const who=state.marketMode==="sold"?(x.buyer_name||x.buyer_username||"Unknown player"):(x.seller_name||x.seller_username||x.player_name||"Unknown player");const caption=state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to "+who:"Bought from "+who):(x.expired?"EXPIRED · ":"")+"Listed by "+who;const card=makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},caption,state.marketMode==="browse"?"listing":"history");if(state.marketMode==="browse"&&Number(x.seller_id)!==Number(state.boot?.user?.id)&&!x.expired){const actions=document.createElement("div");actions.className="card-actions";const buy=document.createElement("button");buy.className="primary";buy.textContent="Buy character";buy.onclick=e=>{e.stopPropagation();showDetails({...c,...x},"listing")};const offer=document.createElement("button");offer.textContent="Make an offer";offer.onclick=e=>{e.stopPropagation();openOfferDialog(x)};const share=document.createElement("button");share.className="copy";share.textContent="Share";share.onclick=e=>{e.stopPropagation();shareListing({...c,...x})};actions.append(buy,offer,share);card.append(actions)}return card},"market");
  const colItems=state.collectionMode==="listings"?listings.filter(x=>Number(x.seller_id)===Number(state.boot?.user?.id)).map(x=>({...normalizeCharacter(x.character||x,chars),...x,name:x.character?.name||x.name,img_url:x.character?.img_url||x.img_url})):owned;
  const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
  if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");else renderPaged("collectionGrid",filtered,x=>makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection"),"collection");
  if(state.requests.length)renderPaged("requestGrid",state.requests,x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.requesterName||x.requester_name||x.playerName||x.player_name||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const waiting=document.createElement("p");waiting.className="caption";waiting.textContent="WAITING · Your request";c.querySelector(".info").append(waiting);const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}return c},"requests");if(!state.requests.length)empty($("requestGrid"),"No active requests.");
 }
-function copyListingLink(item){
- const url=location.origin+location.pathname+"?listing="+encodeURIComponent(item.listing_id||"");
- if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>$("status").textContent="Listing link copied.").catch(()=>$("status").textContent=url);else $("status").textContent=url;
+function listingDeepLink(item){
+ const id=text(item.listing_id||item._id).trim();
+ return id?"https://t.me/Grab_Your_Waifu_Bot?startapp=listing_"+encodeURIComponent(id):"";
+}
+async function shareListing(item){
+ const url=listingDeepLink(item);
+ if(!url){$("status").textContent="This listing has no shareable ID.";return}
+ const name=item.name||item.character_name||"Character";
+ const anime=item.anime||"";
+ const price=item.price??item.offer??"";
+ const textBody=[name,anime?"· "+anime:"",price!==""?"₲ "+price:"","View this marketplace listing:"].filter(Boolean).join(" ");
+ const src=imageUrl(item);
+ try{
+  if(src&&navigator.share&&navigator.canShare&&typeof File!=="undefined"){
+   const response=await fetch(src);
+   if(response.ok){
+    const blob=await response.blob();
+    const ext=(blob.type.split("/")[1]||"jpg").replace("jpeg","jpg");
+    const file=new File([blob],(name.replace(/[^a-z0-9_-]/gi,"_")||"character")+"."+ext,{type:blob.type||"image/jpeg"});
+    const shareData={files:[file],title:name,text:textBody+"\n"+url,url};
+    if(navigator.canShare({files:[file]})){await navigator.share(shareData);return}
+   }
+  }
+  const shareUrl="https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent(textBody);
+  if(window.Telegram?.WebApp?.openTelegramLink)window.Telegram.WebApp.openTelegramLink(shareUrl);
+  else window.open(shareUrl,"_blank","noopener,noreferrer");
+ }catch(err){
+  if(err?.name==="AbortError")return;
+  const shareUrl="https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent(textBody);
+  if(window.Telegram?.WebApp?.openTelegramLink)window.Telegram.WebApp.openTelegramLink(shareUrl);
+  else $("status").textContent="Share this listing: "+url;
+ }
 }
 function openOfferDialog(item){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
