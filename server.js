@@ -413,17 +413,35 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
 // Server-enforced shared daily reward cap; game clients cannot choose arbitrary rewards.
 app.post("/api/games/reward",requireTelegram,async(req,res)=>{
  const game=String(req.body.game||"");
- if(!["star-dash","orbit-dodge"].includes(game))return res.status(400).json({error:"Unknown game."});
+ if(game!=="flappy-bird")return res.status(400).json({error:"Unknown game."});
  try{
-  const userId=req.telegramUser.id,day=new Date().toISOString().slice(0,10),reward=Math.max(0,Math.min(10,Math.floor(Number(req.body.reward)||0)));
-  if(!reward)return res.status(400).json({error:"No reward earned."});
-  const key={userId,day},existing=await col("waifu_game_rewards").findOne(key),earned=Number(existing?.earned||0),allowed=Math.min(reward,Math.max(0,100-earned));
-  if(!allowed)return res.status(429).json({error:"Daily 100 Grabium reward limit reached."});
+  const userId=req.telegramUser.id,day=istDayKey();
+  const score=Math.max(0,Math.min(10000,Math.floor(Number(req.body.score)||0)));
+  // Score is converted on the server: 5 points = 1 Grabium, max 10 per run.
+  const reward=Math.min(10,Math.floor(score/5));
+  if(!reward)return res.status(400).json({error:"Score at least 5 points to earn Grabium."});
+  const rewards=col("waifu_game_rewards"),key={userId,day};
+  let allowed=0,earned=0;
+  // Optimistic update prevents concurrent plays from exceeding the daily cap.
+  for(let attempt=0;attempt<8;attempt++){
+   const existing=await rewards.findOne(key),previous=Number(existing?.earned||0);
+   allowed=Math.min(reward,Math.max(0,100-previous));
+   if(!allowed){earned=previous;break;}
+   if(existing){
+    const changed=await rewards.updateOne({...key,earned:previous},{$inc:{earned:allowed},$set:{updatedAt:now()}});
+    if(!changed.modifiedCount)continue;
+    earned=previous+allowed;break;
+   }else{
+    try{await rewards.insertOne({...key,earned:allowed,createdAt:now(),updatedAt:now()});earned=allowed;break;}
+    catch(err){if(err.code===11000)continue;throw err;}
+   }
+  }
+  if(allowed&&earned===0)return res.status(409).json({error:"Please submit your score again."});
+  if(!allowed)return res.status(429).json({error:"Daily 100 Grabium reward limit reached.",dailyTotal:earned,dailyLimit:100});
   const player=await col("user_collection_lmaoooo").findOne({id:userId});
-  if(!player)return res.status(404).json({error:"Player account not found."});
-  await col("waifu_game_rewards").updateOne(key,{$inc:{earned:allowed},$set:{updatedAt:now()},$setOnInsert:{createdAt:now()}},{upsert:true});
+  if(!player){await rewards.updateOne(key,{$inc:{earned:-allowed}});return res.status(404).json({error:"Player account not found."});}
   await col("user_collection_lmaoooo").updateOne({id:userId},{$inc:{balance:allowed}});
-  res.json({ok:true,earned:allowed,dailyTotal:earned+allowed,dailyLimit:100});
+  res.json({ok:true,score,earned:allowed,dailyTotal:earned,dailyLimit:100});
  }catch(e){console.error("game reward",e);res.status(500).json({error:"Could not grant game reward."});}
 });
 
