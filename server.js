@@ -104,7 +104,7 @@ app.get("/api/image/:fileId",async(req,res)=>{
   const bytes=Buffer.from(await fileResponse.arrayBuffer());
   if(bytes.length>20*1024*1024)return res.status(413).end();
   res.set("Content-Type",contentType);
-  res.set("Cache-Control","public, max-age=3600, stale-while-revalidate=86400");
+  res.set("Cache-Control","public, max-age=604800, stale-while-revalidate=2592000");
   res.set("X-Content-Type-Options","nosniff");
   res.send(bytes);
  }catch(e){console.error("telegram image proxy",e.message);res.status(502).end();}
@@ -134,8 +134,14 @@ app.get("/api/requests",requireTelegram,async(_req,res)=>{
 });
 app.get("/api/transactions",requireTelegram,async(req,res)=>{
  try{
-  const rows=await col("p2p_listings").find({$or:[{seller_id:req.telegramUser.id,status:"sold"},{buyer_id:req.telegramUser.id,status:"sold"}]}).sort({sold_at:-1}).limit(100).toArray();
-  res.json(rows);
+  const rows=await col("p2p_listings").find({$or:[{seller_id:req.telegramUser.id,status:"sold"},{buyer_id:req.telegramUser.id,status:"sold"}]}).sort({sold_at:-1}).limit(500).toArray();
+  const ids=[...new Set(rows.flatMap(x=>[Number(x.seller_id),Number(x.buyer_id)]).filter(Number.isSafeInteger))];
+  const players=ids.length?await col("user_collection_lmaoooo").find({id:{$in:ids}}).toArray():[];
+  const names=new Map(players.map(p=>[Number(p.id),cleanName(p.first_name||p.name||p.username||p.firstName||"Player")]));
+  res.json(rows.map(x=>({...x,
+   seller_name:x.seller_name||names.get(Number(x.seller_id))||"Unknown player",
+   buyer_name:x.buyer_name||names.get(Number(x.buyer_id))||"Unknown player"
+  })));
  }catch(e){console.error("transactions",e);res.status(500).json({error:"Could not load transaction history."});}
 });
 app.get("/api/filters",requireTelegram,async(_req,res)=>{
