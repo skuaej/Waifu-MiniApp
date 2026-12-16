@@ -247,16 +247,21 @@ function renderOffers(){
  rows.forEach(x=>{
   const c=normalizeCharacter(x.character||{},state.boot?.characters||[]),who=state.offersMode==="received"?(x.buyer_name||"Player"):(x.seller_name||"Player");
   const card=makeCard({...c,offer:x.amount},"#"+(x.char_id||c.id)+" · "+who,"");
+  if(state.offersMode==="received"){card.title="Tap to open this character's listing";card.addEventListener("click",()=>showDetails({...c,id:c.id??x.char_id},"collection"));}
   const info=document.createElement("div");info.className="info";const status=document.createElement("p");status.className="caption";status.textContent=(x.status||"pending").toUpperCase()+" · Expires "+(x.expires_at?new Date(x.expires_at).toLocaleString():"—");info.append(status);card.append(info);
   if(x.status==="pending"){
    const actions=document.createElement("div");actions.className="card-actions";
    if(state.offersMode==="received"){
+    const open=document.createElement("button");open.className="primary";open.textContent="Open listing";open.onclick=e=>{e.stopPropagation();showDetails({...c,id:c.id??x.char_id},"collection")};
     const accept=document.createElement("button");accept.className="primary";accept.textContent="Accept";accept.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/accept",{method:"POST",body:"{}"});await load();$("status").textContent="Offer accepted and sale completed."}catch(err){$("status").textContent=err.message}};
-    const decline=document.createElement("button");decline.textContent="Decline";decline.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/decline",{method:"POST",body:"{}"});await load()}catch(err){$("status").textContent=err.message}};actions.append(accept,decline);
+    const decline=document.createElement("button");decline.textContent="Decline";decline.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/decline",{method:"POST",body:"{}"});await load()}catch(err){$("status").textContent=err.message}};actions.append(open,accept,decline);
    }else{
-    const withdraw=document.createElement("button");withdraw.className="wide";withdraw.textContent="Withdraw";withdraw.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/withdraw",{method:"POST",body:"{}"});await load()}catch(err){$("status").textContent=err.message}};actions.append(withdraw);
+    const edit=document.createElement("button");edit.className="primary";edit.textContent="Edit offer amount";edit.onclick=e=>{e.stopPropagation();const amount=prompt("Enter your new offer amount in Slice Coins:",String(x.amount||""));if(amount===null)return;const n=Number(amount);if(!Number.isSafeInteger(n)||n<1){$("status").textContent="Enter a valid offer amount of at least 1 Slice Coin.";return;}edit.disabled=true;api("offers/"+encodeURIComponent(x._id),{method:"PATCH",body:JSON.stringify({amount:n})}).then(async()=>{await load();$("status").textContent="Offer amount updated."}).catch(err=>{$("status").textContent=err.message;edit.disabled=false})};
+    const withdraw=document.createElement("button");withdraw.textContent="Withdraw";withdraw.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/withdraw",{method:"POST",body:"{}"});await load()}catch(err){$("status").textContent=err.message}};actions.append(edit,withdraw);
    }
    card.append(actions);
+  }else if(state.offersMode==="received"){
+   const actions=document.createElement("div");actions.className="card-actions";const open=document.createElement("button");open.className="primary";open.textContent="Open character";open.onclick=e=>{e.stopPropagation();showDetails({...c,id:c.id??x.char_id},"collection")};actions.append(open);card.append(actions);
   }
   grid.append(card);
  });
