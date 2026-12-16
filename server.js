@@ -290,7 +290,7 @@ app.get("/api/offers",requireTelegram,async(req,res)=>{
  try{
   const userId=req.telegramUser.id;
   await col("p2p_offers").updateMany({status:"pending",expires_at:{$lte:now()}},{$set:{status:"expired",updated_at:now()}});
-  const rows=await col("p2p_offers").find({$or:[{buyer_id:userId},{seller_id:userId}]}).sort({created_at:-1}).limit(300).toArray();
+  const rows=await col("p2p_offers").find({$or:[{buyer_id:userId},{seller_id:userId}]}).sort({updated_at:-1,created_at:-1}).limit(300).toArray();
   const ids=[...new Set(rows.flatMap(x=>[Number(x.buyer_id),Number(x.seller_id)]).filter(Number.isSafeInteger))];
   const players=ids.length?await col("user_collection_lmaoooo").find({id:{$in:ids}}).toArray():[];
   const names=new Map(players.map(p=>[Number(p.id),cleanName(p.first_name||p.name||p.username||p.firstName||"Player")]));
