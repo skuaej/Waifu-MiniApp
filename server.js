@@ -12,6 +12,7 @@ const PORT = Number(process.env.PORT || 3000);
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const client = new MongoClient(process.env.MONGODB_URI || "");
 let db;
+let dbReady = false;
 
 function verifyTelegramInitData(initData) {
   if (!BOT_TOKEN || !initData || typeof initData !== "string") return null;
@@ -49,7 +50,10 @@ function safeId(value) {
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, service: "waifu-miniapp" }));
+app.get("/api/health", (_req, res) => {
+  const ok = dbReady;
+  res.status(ok ? 200 : 503).json({ ok, service: "waifu-miniapp", database: ok ? "connected" : "not_connected" });
+});
 
 app.get("/api/bootstrap", requireTelegram, async (req, res) => {
   try {
@@ -96,7 +100,7 @@ app.get("/api/deals", requireTelegram, async (_req, res) => {
 app.get("/api/requests", requireTelegram, async (_req, res) => {
   try {
     const rows = await db.collection("waifu_daily_requests")
-      .find({ expiresAt: { $gt: new Date() } })
+      .find({ expiresAt: { $gt: new Date() }, status: { $ne: "closed" } })
       .sort({ createdAt: -1 }).limit(100).toArray();
     res.json(rows);
   } catch (error) { res.status(500).json({ error: "Could not load requests." }); }
@@ -128,13 +132,20 @@ app.get("/api/filters", requireTelegram, async (_req, res) => {
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
 async function start() {
-  if (!process.env.MONGODB_URI || !process.env.MONGODB_DB) {
-    console.warn("MongoDB is not configured. Set MONGODB_URI and MONGODB_DB before using API routes.");
-  } else {
-    await client.connect();
-    db = client.db(process.env.MONGODB_DB);
-    console.log("Connected to MongoDB");
-  }
+  if (!BOT_TOKEN) throw new Error("Missing TELEGRAM_BOT_TOKEN environment variable.");
+  if (!process.env.MONGODB_URI) throw new Error("Missing MONGODB_URI environment variable.");
+  if (!process.env.MONGODB_DB) throw new Error("Missing MONGODB_DB environment variable.");
+
+  await client.connect();
+  db = client.db(process.env.MONGODB_DB);
+  await db.command({ ping: 1 });
+  dbReady = true;
+  console.log("Connected to MongoDB");
+
   app.listen(PORT, () => console.log("Waifu Mini App API listening on " + PORT));
 }
-start().catch(error => { console.error(error); process.exit(1); });
+start().catch(async error => {
+  console.error("Startup failed:", error.message);
+  try { await client.close(); } catch {}
+  process.exit(1);
+});
