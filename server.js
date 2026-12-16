@@ -247,7 +247,7 @@ app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
    if((daily.claimedCharacterIds||[]).includes(String(req.params.characterId)))throw Object.assign(new Error("You have already claimed this character today."),{status:409});
    const price=safePrice(characterDeal.price),player=await col("user_collection_lmaoooo").findOne({id:userId},{session});
    if(!player)throw Object.assign(new Error("Player account not found."),{status:404});
-   if(!price||Number(player.balance||0)<price)throw Object.assign(new Error("Not enough Grabium for this character."),{status:409});
+   if(!price||Number(player.balance||0)<price)throw Object.assign(new Error("Not enough Slice Coins for this character."),{status:409});
    const counted=await dealsCol.updateOne({userId,day,claims:{$lt:2},claimedCharacterIds:{$ne:String(req.params.characterId)}},{$inc:{claims:1},$addToSet:{claimedCharacterIds:String(req.params.characterId)}},{session});
    if(!counted.modifiedCount)throw Object.assign(new Error("Daily claim limit reached or character already claimed."),{status:429});
    const {globalGrabCount,basePrice,adjustment,price:dailyPrice,...ownedCharacter}=characterDeal;
@@ -323,7 +323,7 @@ app.post("/api/offers/:id/accept",requireTelegram,async(req,res)=>{
    const seller=await col("user_collection_lmaoooo").findOne({id:sellerId},{session});
    const buyer=await col("user_collection_lmaoooo").findOne({id:buyerId},{session});
    if(!seller||!buyer||!ownedCharacter(seller,offer.char_id))throw Object.assign(new Error("Buyer or seller collection is unavailable."),{status:409});
-   if(!price||Number(buyer.balance||0)<price)throw Object.assign(new Error("Buyer does not have enough Grabium to complete this offer."),{status:409});
+   if(!price||Number(buyer.balance||0)<price)throw Object.assign(new Error("Buyer does not have enough Slice Coins to complete this offer."),{status:409});
    const claimed=await col("p2p_offers").updateOne({_id:offer._id,status:"pending",expires_at:{$gt:now()}},{$set:{status:"accepted",accepted_at:now()}},{session});
    if(!claimed.modifiedCount)throw Object.assign(new Error("This offer has already been handled."),{status:409});
    const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,"characters.id":offer.char_id},{$unset:{"characters.$":""},$inc:{balance:price}},{session});
@@ -392,7 +392,7 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
    const buyer=await col("user_collection_lmaoooo").findOne({id:buyerId},{session});
    if(!seller||!buyer)throw Object.assign(new Error("Buyer or seller account was not found."),{status:404});
    if(!ownedCharacter(seller,listing.char_id))throw Object.assign(new Error("Seller no longer owns this character."),{status:409});
-   if(Number(buyer.balance||0)<price)throw Object.assign(new Error("Not enough Grabium."),{status:400});
+   if(Number(buyer.balance||0)<price)throw Object.assign(new Error("Not enough Slice Coins."),{status:400});
    const claim=await col("p2p_listings").updateOne({_id:listing._id,status:"active"},{$set:{status:"processing"}},{session});
    if(!claim.modifiedCount)throw Object.assign(new Error("Someone else is buying this listing."),{status:409});
    const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,"characters.id":listing.char_id},{$unset:{"characters.$":""},$inc:{balance:price}},{session});
@@ -421,9 +421,9 @@ app.post("/api/games/reward",requireTelegram,async(req,res)=>{
  try{
   const userId=req.telegramUser.id,day=istDayKey();
   const score=Math.max(0,Math.min(10000,Math.floor(Number(req.body.score)||0)));
-  // Score is converted on the server: 5 points = 1 Grabium, max 10 per run.
+  // Score is converted on the server: 5 points = 1 Slice Coins, max 10 per run.
   const reward=Math.min(10,Math.floor(score/5));
-  if(!reward)return res.status(400).json({error:"Score at least 5 points to earn Grabium."});
+  if(!reward)return res.status(400).json({error:"Score at least 5 points to earn Slice Coins."});
   const rewards=col("waifu_game_rewards"),key={userId,day};
   let allowed=0,earned=0;
   // Optimistic update prevents concurrent plays from exceeding the daily cap.
@@ -441,7 +441,7 @@ app.post("/api/games/reward",requireTelegram,async(req,res)=>{
    }
   }
   if(allowed&&earned===0)return res.status(409).json({error:"Please submit your score again."});
-  if(!allowed)return res.status(429).json({error:"Daily 100 Grabium reward limit reached.",dailyTotal:earned,dailyLimit:100});
+  if(!allowed)return res.status(429).json({error:"Daily 100 Slice Coins reward limit reached.",dailyTotal:earned,dailyLimit:100});
   const player=await col("user_collection_lmaoooo").findOne({id:userId});
   if(!player){await rewards.updateOne(key,{$inc:{earned:-allowed}});return res.status(404).json({error:"Player account not found."});}
   await col("user_collection_lmaoooo").updateOne({id:userId},{$inc:{balance:allowed}});
