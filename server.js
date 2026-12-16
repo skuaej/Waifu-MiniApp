@@ -411,6 +411,10 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
 
 // Daily deals: a player can offer a character they own; entries expire after 24 hours.
 // Server-enforced shared daily reward cap; game clients cannot choose arbitrary rewards.
+app.get("/api/games/status",requireTelegram,async(req,res)=>{
+ try{const row=await col("waifu_game_rewards").findOne({userId:req.telegramUser.id,day:istDayKey()});res.json({earned:Math.min(100,Number(row?.earned||0)),dailyLimit:100})}
+ catch(e){console.error("game status",e);res.status(500).json({error:"Could not load game rewards."})}
+});
 app.post("/api/games/reward",requireTelegram,async(req,res)=>{
  const game=String(req.body.game||"");
  if(game!=="flappy-bird")return res.status(400).json({error:"Unknown game."});
@@ -450,7 +454,7 @@ async function start(){
  if(!BOT_TOKEN)throw new Error("Missing TELEGRAM_BOT_TOKEN environment variable.");
  if(!MONGODB_URI)throw new Error("Missing MONGODB_URI (or MONGO_URL) environment variable.");
  if(!MONGODB_DB)throw new Error("Missing MONGODB_DB (or DB_NAME) environment variable.");
- await client.connect();db=client.db(MONGODB_DB);await db.command({ping:1});await col("waifu_player_daily_deals").createIndex({userId:1,day:1},{unique:true});dbReady=true;console.log("Connected to MongoDB");
+ await client.connect();db=client.db(MONGODB_DB);await db.command({ping:1});await col("waifu_player_daily_deals").createIndex({userId:1,day:1},{unique:true});await col("waifu_game_rewards").createIndex({userId:1,day:1},{unique:true});dbReady=true;console.log("Connected to MongoDB");
  app.listen(PORT,()=>console.log("Waifu Mini App API listening on "+PORT));
 }
 start().catch(async e=>{console.error("Startup failed:",e.message);try{await client.close()}catch{}process.exit(1)});
