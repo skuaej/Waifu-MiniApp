@@ -108,7 +108,7 @@ button:hover{background:rgba(55,157,225,.3);border-color:rgba(160,222,255,.58)}
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const launchParams=new URLSearchParams(location.search);
-const launchStartParam=String(tg?.initDataUnsafe?.start_param||launchParams.get("tgWebAppStartParam")||launchParams.get("startapp")||"");
+const launchStartParam=String(tg?.initDataUnsafe?.start_param||launchParams.get("tgWebAppStartParam")||launchParams.get("startapp")||(launchParams.get("view")==="deals"?"deals":"")||"").toLowerCase();
 const launchListingId=(launchStartParam.match(/^listing_(.+)$/)||[])[1]||"";
 const launchRoute=launchStartParam==="market"?"market":(launchStartParam==="deals"||/^deal(?:_|$)/.test(launchStartParam)?"deals":"");
 let sharedListingOpened=false;
