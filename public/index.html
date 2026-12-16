@@ -19,7 +19,7 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 .tabs{position:fixed;z-index:10;bottom:calc(7px + env(safe-area-inset-bottom));left:0;right:0;background:#211920f5;border-top:1px solid #3b2b37;display:grid;grid-template-columns:repeat(5,1fr);padding:9px 7px 6px;backdrop-filter:blur(15px)}
 .tabs button{border:0;background:transparent;padding:7px 1px 4px;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px}.tabs button .ico{font-size:22px;line-height:1.1}.tabs button.active{color:var(--gold)}.tabs button.active .ico{background:#432d27;border-radius:12px;padding:7px 14px}
 .hidden{display:none!important}.status{color:var(--muted);font-size:12px;text-align:center;padding:18px 10px}
-.overlay{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px}.dialog{width:min(100%,520px);max-height:88vh;overflow:auto;background:#261c25;border:1px solid #624b5a;border-radius:24px;position:relative}.dialog img{width:100%;max-height:42vh;object-fit:contain;background:#211920;display:block}.dialogbody{padding:20px}.close{position:absolute;right:12px;top:12px;width:48px;height:48px;padding:0;background:#211920eF;font-size:24px}.dialog h3{font-size:26px;margin:0 55px 8px 0}.dialog p{color:var(--muted);margin:7px 0}.field{display:block;margin:15px 0 8px}.field input{width:100%;height:54px;border-radius:14px;border:1px solid var(--line);background:#211920;color:var(--text);padding:0 14px}.wide{width:100%;margin-top:12px}
+.overlay{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px}.dialog{width:min(100%,520px);max-height:88vh;overflow:auto;background:#261c25;border:1px solid #624b5a;border-radius:24px;position:relative}.dialog img{width:100%;max-height:42vh;object-fit:contain;background:#211920;display:block}.dialogbody{padding:20px}.close{position:absolute;right:12px;top:12px;width:48px;height:48px;padding:0;background:#211920eF;font-size:24px}.dialog h3{font-size:26px;margin:0 55px 8px 0}.dialog p{color:var(--muted);margin:7px 0}.field{display:block;margin:15px 0 8px}.field input{width:100%;height:54px;border-radius:14px;border:1px solid var(--line);background:#211920;color:var(--text);padding:0 14px}.wide{width:100%;margin-top:12px}.card-actions{padding:0 12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:7px}.card-actions button{padding:10px 6px;font-size:13px}.card-actions .copy{grid-column:1/-1}
 @media(min-width:700px){main{max-width:980px;margin:auto}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.topbar{padding-left:max(24px,calc((100% - 932px)/2));padding-right:max(24px,calc((100% - 932px)/2))}}
 @media(max-width:380px){main{padding-left:14px;padding-right:14px}.pagehead h2{font-size:26px}.grid{gap:9px}.info{padding:10px}.name{font-size:15px}.caption{font-size:12px}.filterrow{gap:6px}.filterrow select{font-size:12px;padding:0 7px}}
 </style>
@@ -47,7 +47,11 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
  <div class="grid" id="collectionGrid"><div class="empty">Loading collection…</div></div>
 </section>
 <section id="offers" class="hidden">
- <div class="pagehead"><div><h2>Deal requests</h2><div class="sub">Requests expire after 24 hours.</div></div><button class="refresh" data-refresh>↻</button></div>
+ <div class="pagehead"><div><h2>Offers</h2><div class="sub">Pending offers expire after 24 hours.</div></div><button class="refresh" data-refresh>↻</button></div>
+ <div class="subtabs"><button class="active" data-offers="received">Received</button><button data-offers="sent">Sent</button></div>
+ <div class="grid" id="offersGrid"><div class="empty">Loading offers…</div></div>
+ <div style="height:1px;background:var(--line);margin:26px 0"></div>
+ <div class="pagehead"><div><h2>Character requests</h2><div class="sub">Requests expire after 24 hours.</div></div></div>
  <div class="actions"><button id="newRequest">Create request</button></div>
  <div class="grid" id="requestGrid"><div class="empty">Loading requests…</div></div>
 </section>
@@ -64,7 +68,7 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const initData=tg?.initData||"",headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
-const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all",visible:{deals:14,market:14,collection:14,requests:14}};
+const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",offersMode:"received",offers:[],collectionMode:"all",visible:{deals:14,market:14,collection:14,requests:14}};
 const text=(v)=>v==null?"":String(v);
 function normalizedId(v){return text(v).trim().replace(/^0+(?=\\d)/,"").toLowerCase()}
 function normalizedLabel(v){return text(v).normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase()}
@@ -109,7 +113,7 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>switchTab(b.dat
 function fillSelect(id,values){const sel=$(id);const first=sel.options[0];sel.replaceChildren(first);[...new Set((values||[]).filter(Boolean).map(v=>text(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)})}
 function filtersApply(items,searchId,rarityId,eventId,sortId){
  let a=[...items],q=text($(searchId)?.value).trim().toLowerCase(),r=$(rarityId)?.value||"",ev=$(eventId)?.value||"";
- if(q)a=a.filter(x=>[x.name,x.character_name,x.anime,x.id,x.character_id].some(v=>text(v).toLowerCase().includes(q)));
+ if(q)a=a.filter(x=>[x.name,x.character_name,x.anime,x.id,x.character_id,x.char_id,x.character?.name,x.character?.anime,x.character?.id].some(v=>text(v).toLowerCase().includes(q)));
  if(r)a=a.filter(x=>normalizedLabel(x.rarity)===normalizedLabel(r));if(ev)a=a.filter(x=>[x.event,x.type,x.anime,x.rarity].some(v=>normalizedLabel(v).includes(normalizedLabel(ev))));
  if(sortId){const s=$(sortId).value;if(s==="low")a.sort((x,y)=>Number(x.price??x.offer??0)-Number(y.price??y.offer??0));if(s==="high")a.sort((x,y)=>Number(y.price??y.offer??0)-Number(x.price??x.offer??0));}
  return a;
@@ -136,11 +140,42 @@ function render(){
  if(!deals.length)empty($("dealGrid"),"No active deals right now.");else renderPaged("dealGrid",deals,x=>makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal"),"deals");
  const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
  const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
- if(!market.length)empty($("marketGrid"),"No listings match these filters.");else renderPaged("marketGrid",market,x=>{const c=normalizeCharacter(x.character||x,chars);const who=state.marketMode==="sold"?(x.buyer_name||x.buyer_username||"Unknown player"):(x.seller_name||x.seller_username||x.player_name||"Unknown player");const caption=state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to "+who:"Bought from "+who):(x.expired?"EXPIRED · ":"")+"Listed by "+who;return makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},caption,state.marketMode==="browse"?"listing":"history")},"market");
+ if(!market.length)empty($("marketGrid"),"No listings match these filters.");else renderPaged("marketGrid",market,x=>{const c=normalizeCharacter(x.character||x,chars);const who=state.marketMode==="sold"?(x.buyer_name||x.buyer_username||"Unknown player"):(x.seller_name||x.seller_username||x.player_name||"Unknown player");const caption=state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to "+who:"Bought from "+who):(x.expired?"EXPIRED · ":"")+"Listed by "+who;const card=makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},caption,state.marketMode==="browse"?"listing":"history");if(state.marketMode==="browse"&&Number(x.seller_id)!==Number(state.boot?.user?.id)&&!x.expired){const actions=document.createElement("div");actions.className="card-actions";const buy=document.createElement("button");buy.className="primary";buy.textContent="Buy";buy.onclick=e=>{e.stopPropagation();showDetails({...c,...x},"listing")};const offer=document.createElement("button");offer.textContent="Offer";offer.onclick=e=>{e.stopPropagation();openOfferDialog(x)};const copy=document.createElement("button");copy.className="copy";copy.textContent="Copy link";copy.onclick=e=>{e.stopPropagation();copyListingLink(x)};actions.append(buy,offer,copy);card.append(actions)}return card},"market");
  const colItems=state.collectionMode==="listings"?listings.filter(x=>Number(x.seller_id)===Number(state.boot?.user?.id)).map(x=>({...normalizeCharacter(x.character||x,chars),...x,name:x.character?.name||x.name,img_url:x.character?.img_url||x.img_url})):owned;
  const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
  if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");else renderPaged("collectionGrid",filtered,x=>makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection"),"collection");
  if(state.requests.length)renderPaged("requestGrid",state.requests,x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.requesterName||x.requester_name||x.playerName||x.player_name||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const waiting=document.createElement("p");waiting.className="caption";waiting.textContent="WAITING · Your request";c.querySelector(".info").append(waiting);const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}return c},"requests");if(!state.requests.length)empty($("requestGrid"),"No active requests.");
+}
+function copyListingLink(item){
+ const url=location.origin+location.pathname+"?listing="+encodeURIComponent(item.listing_id||"");
+ if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>$("status").textContent="Listing link copied.").catch(()=>$("status").textContent=url);else $("status").textContent=url;
+}
+function openOfferDialog(item){
+ const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
+ const d=document.createElement("div");d.className="dialog";const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent="Make an offer";const p=document.createElement("p");p.textContent=(item.name||item.character?.name||"Character")+" · Listed for ₲ "+item.price;body.append(h,p);
+ const field=document.createElement("input");field.type="number";field.min="1";field.max="1000000000";field.placeholder="Your offer in Grabium";field.className="search";body.append(field);
+ const send=document.createElement("button");send.className="primary wide";send.textContent="Send offer";send.onclick=async()=>{try{if(!field.value)throw Error("Enter an offer amount.");await api("listings/"+encodeURIComponent(item.listing_id)+"/offers",{method:"POST",body:JSON.stringify({amount:field.value})});root.replaceChildren();$("status").textContent="Offer sent. It expires in 24 hours.";await load()}catch(e){$("status").textContent=e.message}};body.append(send);d.append(body);overlay.append(d);root.append(overlay);
+}
+function renderOffers(){
+ const rows=state.offers.filter(x=>state.offersMode==="received"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
+ const grid=$("offersGrid");grid.replaceChildren();
+ if(!rows.length){empty(grid,state.offersMode==="received"?"No offers received.":"No offers sent.");return}
+ rows.forEach(x=>{
+  const c=normalizeCharacter(x.character||{},state.boot?.characters||[]),who=state.offersMode==="received"?(x.buyer_name||"Player"):(x.seller_name||"Player");
+  const card=makeCard({...c,offer:x.amount},"#"+(x.char_id||c.id)+" · "+who,"");
+  const info=document.createElement("div");info.className="info";const status=document.createElement("p");status.className="caption";status.textContent=(x.status||"pending").toUpperCase()+" · Expires "+(x.expires_at?new Date(x.expires_at).toLocaleString():"—");info.append(status);card.append(info);
+  if(x.status==="pending"){
+   const actions=document.createElement("div");actions.className="card-actions";
+   if(state.offersMode==="received"){
+    const accept=document.createElement("button");accept.className="primary";accept.textContent="Accept";accept.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/accept",{method:"POST",body:"{}"});await load();$("status").textContent="Offer accepted and sale completed."}catch(err){$("status").textContent=err.message}};
+    const decline=document.createElement("button");decline.textContent="Decline";decline.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/decline",{method:"POST",body:"{}"});await load()}catch(err){$("status").textContent=err.message}};actions.append(accept,decline);
+   }else{
+    const withdraw=document.createElement("button");withdraw.className="wide";withdraw.textContent="Withdraw";withdraw.onclick=async e=>{e.stopPropagation();try{await api("offers/"+x._id+"/withdraw",{method:"POST",body:"{}"});await load()}catch(err){$("status").textContent=err.message}};actions.append(withdraw);
+   }
+   card.append(actions);
+  }
+  grid.append(card);
+ });
 }
 function showDetails(item,mode){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
@@ -174,15 +209,16 @@ function openSubmitDialog(kind){
 }
 async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
- try{const [boot,deals,requests,filters,transactions]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.filters=filters||{};
+ try{const [boot,deals,requests,filters,transactions,offers]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions"),api("offers")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.offers=offers||[];state.filters=filters||{};
  state.visible={deals:14,market:14,collection:14,requests:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
  const catalogue=boot.characters||[],owned=(boot.player?.characters||boot.player?.collection||[]).map(x=>normalizeCharacter(x,catalogue));const rarities=[...(state.filters.rarities||[]),...catalogue.map(x=>x.rarity),...owned.map(x=>x.rarity)];const events=[...(state.filters.types||[]),...catalogue.flatMap(x=>[x.event,x.type]),...owned.flatMap(x=>[x.event,x.type])];fillSelect("marketRarity",rarities);fillSelect("collectionRarity",rarities);fillSelect("marketEvent",events);fillSelect("collectionEvent",events);
- $("status").textContent="Connected to Telegram · Data synced";render();
+ $("status").textContent="Connected to Telegram · Data synced";render();renderOffers();
  }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","requestGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
 }
 document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);
 ["marketSearch","marketRarity","marketEvent","marketSort","collectionSearch","collectionRarity","collectionEvent"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",render));
 document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{state.marketMode=b.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===b));render()});
+document.querySelectorAll("[data-offers]").forEach(b=>b.onclick=()=>{state.offersMode=b.dataset.offers;document.querySelectorAll("[data-offers]").forEach(x=>x.classList.toggle("active",x===b));renderOffers()});
 document.querySelectorAll("[data-collection]").forEach(b=>b.onclick=()=>{state.collectionMode=b.dataset.collection;document.querySelectorAll("[data-collection]").forEach(x=>x.classList.toggle("active",x===b));$("collectionTitle").textContent=state.collectionMode==="listings"?"Your listings":"Your collection";$("collectionSub").textContent=state.collectionMode==="listings"?"Change prices or take characters off the market.":"Tap a character to view its details or list an available copy.";render()});
 $("dealRequests").onclick=()=>switchTab("offers");
 $("shareDeals").onclick=()=>openSubmitDialog("deal");
