@@ -73,13 +73,13 @@ function normalizeCharacter(x,characters=[]){
  const match=characters.find(c=>normalizedId(c.id)===normalizedId(key)||normalizedLabel(c.name)===normalizedLabel(key));
  if(x&&typeof x==="object"){
   return {...(match||{}),...x,name:x.name||x.character_name||match?.name||"Character",
-   img_url:x.img_url||x.image_url||x.image||x.img||match?.img_url||match?.image_url||"",
+   img_url:x.img_url||x.image_url||x.imageUrl||x.image||x.img||x.photo_url||x.photo||x.avatar_url||x.avatar||x.thumbnail||x.cover||x.media?.url||match?.img_url||match?.image_url||match?.imageUrl||match?.image||match?.img||match?.photo_url||match?.photo||match?.avatar_url||match?.avatar||match?.thumbnail||match?.cover||match?.media?.url||match?.images?.[0]||"",
    anime:x.anime||match?.anime||"",rarity:x.rarity||match?.rarity||"",
    event:x.event||x.type||match?.event||match?.type||"",id:x.id??match?.id};
  }
  return match?{...match}: {name:text(x)||"Character",id:text(x)};
 }
-function imageUrl(x){return x.img_url||x.image_url||x.image||x.img||""}
+function imageUrl(x){return x.img_url||x.image_url||x.imageUrl||x.image||x.img||x.photo_url||x.photo||x.avatar_url||x.avatar||x.thumbnail||x.cover||x.media?.url||x.images?.[0]||""}
 function rarityMark(r){const s=text(r).toLowerCase();if(s.includes("divine")||s.includes("supreme"))return "🔴";if(s.includes("legend")||s.includes("myst"))return "🟡";if(s.includes("rare")||s.includes("cross"))return "🔵";return "🟠"}
 function makeCard(item,caption="",mode=""){
  const el=document.createElement("article");el.className="card";
