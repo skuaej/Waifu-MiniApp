@@ -8,7 +8,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 const PORT = Number(process.env.PORT || 3000);
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || process.env.TOKEN || "";
 const client = new MongoClient(process.env.MONGODB_URI || "");
 let db, dbReady = false;
 
@@ -43,8 +43,11 @@ function ownedCharacter(player,charId){
 }
 function imageFrom(doc){
   const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.media?.url,doc?.images?.[0]?.url,doc?.images?.[0]];
-  const found=candidates.find(v=>typeof v==="string"&&/^https?:\/\//i.test(v.trim()));
-  return found?found.trim():"";
+  const found=candidates.find(v=>typeof v==="string"&&/^https?:\\/\\//i.test(v.trim()));
+  if(found)return found.trim();
+  // The original Pyrogram bot stores Telegram photo file_id values in img_url.
+  const fileId=candidates.find(v=>typeof v==="string"&&/^[A-Za-z0-9_=-]{20,}$/.test(v.trim()));
+  return fileId?"/api/image/"+encodeURIComponent(fileId.trim()):"";
 }
 function normalizeCatalogImage(doc){return {...doc,img_url:imageFrom(doc)};}
 function mergeOwnedWithCatalog(owned, catalog){
@@ -68,6 +71,28 @@ function publicListing(item,userId){
   const expired=Number(item.seller_id)!==Number(userId)&&created&&Date.now()-new Date(created).getTime()>=86400000;
   return {...item,expired:!!expired,name:item.character?.name||"Character",img_url:item.character?.img_url||"",anime:item.character?.anime||"",rarity:item.character?.rarity||""};
 }
+// Serve Telegram photo file_ids stored by the original Pyrogram bot.
+app.get("/api/image/:fileId",async(req,res)=>{
+ try{
+  const fileId=String(req.params.fileId||"");
+  if(!/^[A-Za-z0-9_=-]{20,}$/.test(fileId))return res.status(400).end();
+  if(!BOT_TOKEN)return res.status(503).json({error:"Image service is not configured."});
+  const metaResponse=await fetch("https://api.telegram.org/bot"+BOT_TOKEN+"/getFile?file_id="+encodeURIComponent(fileId),{signal:AbortSignal.timeout(15000)});
+  if(!metaResponse.ok)return res.status(502).end();
+  const meta=await metaResponse.json();
+  if(!meta.ok||!meta.result?.file_path)return res.status(404).end();
+  const fileResponse=await fetch("https://api.telegram.org/file/bot"+BOT_TOKEN+"/"+meta.result.file_path,{signal:AbortSignal.timeout(30000)});
+  if(!fileResponse.ok)return res.status(502).end();
+  const contentType=fileResponse.headers.get("content-type")||"application/octet-stream";
+  if(!contentType.startsWith("image/"))return res.status(415).end();
+  const bytes=Buffer.from(await fileResponse.arrayBuffer());
+  if(bytes.length>15*1024*1024)return res.status(413).end();
+  res.set("Content-Type",contentType);
+  res.set("Cache-Control","public, max-age=3600, stale-while-revalidate=86400");
+  res.set("X-Content-Type-Options","nosniff");
+  res.send(bytes);
+ }catch(e){console.error("telegram image proxy",e.message);res.status(502).end();}
+});
 app.get("/api/health",(_req,res)=>res.status(dbReady?200:503).json({ok:dbReady,service:"waifu-miniapp",database:dbReady?"connected":"not_connected"}));
 
 app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
