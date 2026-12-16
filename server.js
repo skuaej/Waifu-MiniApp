@@ -9,7 +9,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 const PORT = Number(process.env.PORT || 3000);
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || process.env.TOKEN || "";
-const client = new MongoClient(process.env.MONGODB_URI || "");
+const MONGODB_URI = process.env.MONGODB_URI || process.env.MONGO_URL || "";\nconst MONGODB_DB = process.env.MONGODB_DB || process.env.DB_NAME || "";\nconst client = new MongoClient(MONGODB_URI);
 let db, dbReady = false;
 
 const col = name => db.collection(name);
@@ -239,9 +239,9 @@ app.post("/api/games/reward",requireTelegram,async(req,res)=>{
 app.get("*",(_req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
 async function start(){
  if(!BOT_TOKEN)throw new Error("Missing TELEGRAM_BOT_TOKEN environment variable.");
- if(!process.env.MONGODB_URI)throw new Error("Missing MONGODB_URI environment variable.");
- if(!process.env.MONGODB_DB)throw new Error("Missing MONGODB_DB environment variable.");
- await client.connect();db=client.db(process.env.MONGODB_DB);await db.command({ping:1});dbReady=true;console.log("Connected to MongoDB");
+ if(!MONGODB_URI)throw new Error("Missing MONGODB_URI (or MONGO_URL) environment variable.");
+ if(!MONGODB_DB)throw new Error("Missing MONGODB_DB (or DB_NAME) environment variable.");
+ await client.connect();db=client.db(MONGODB_DB);await db.command({ping:1});dbReady=true;console.log("Connected to MongoDB");
  app.listen(PORT,()=>console.log("Waifu Mini App API listening on "+PORT));
 }
 start().catch(async e=>{console.error("Startup failed:",e.message);try{await client.close()}catch{}process.exit(1)});
