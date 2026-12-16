@@ -72,6 +72,58 @@ function mergeOwnedWithCatalog(owned, catalog){
   });
 }
 function validObjectId(value){return typeof value==="string"&&ObjectId.isValid(value);}
+
+function istDayKey(date=new Date()){
+ const shifted=new Date(date.getTime()+330*60000);
+ return shifted.toISOString().slice(0,10);
+}
+function nextIstMidnight(day){
+ const [y,m,d]=day.split("-").map(Number);
+ return new Date(Date.UTC(y,m-1,d+1)-330*60000);
+}
+function dealPrice(character,globalGrabCount){
+ const rarity=String(character.rarity||"").toLowerCase().replace(/[^a-z]/g,"");
+ const event=String(character.event||character.type||"").toLowerCase().replace(/[^a-z]/g,"");
+ const label=rarity+" "+event;
+ const rand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+ let base,adjustment=0;
+ if(label.includes("shogunwaifu"))base=rand(8000,20000);
+ else if(label.includes("shogunhus"))base=rand(10000,25000);
+ else if(label.includes("supreme"))base=rand(5000,15000);
+ else if(label.includes("cataphract"))base=rand(5000,15000);
+ else {
+  const bracket=globalGrabCount<=3?0:globalGrabCount<=15?1:globalGrabCount<=30?2:3;
+  const prices={
+   crossverss:[900,750,600,500],
+   crossverse:[900,750,600,500],
+   divine:[750,600,450,350],
+   mythical:[600,500,400,300],
+   mystical:[600,500,400,300],
+   legendary:[300,250,200,150],
+   rare:[90,90,90,90],
+   uncommon:[60,60,60,60],
+   common:[30,30,30,30]
+  };
+  const key=Object.keys(prices).find(k=>label.includes(k));
+  if(!key)return null;
+  base=prices[key][bracket];
+  const ranges={crossverss:[-150,200],crossverse:[-150,200],divine:[-70,150],mythical:[-50,100],mystical:[-50,100],legendary:[-40,80]};
+  const range=ranges[key];
+  if(range)adjustment=rand(range[0],range[1]);
+ }
+ return {basePrice:base,adjustment,price:Math.max(1,base+adjustment)};
+}
+async function globalGrabCounts(characters){
+ const ids=characters.map(c=>String(c.id));
+ if(!ids.length)return new Map();
+ const rows=await col("user_collection_lmaoooo").aggregate([
+  {$unwind:"$characters"},
+  {$match:{"characters.id":{$in:ids}}},
+  {$group:{_id:{$toString:"$characters.id"},count:{$sum:1}}}
+ ]).toArray();
+ return new Map(rows.map(x=>[String(x._id),Number(x.count)||0]));
+}
+
 function publicListing(item,userId,catalogById){
   const created=item.created_at||item.createdAt;
   const expired=Number(item.seller_id)!==Number(userId)&&created&&Date.now()-new Date(created).getTime()>=86400000;
@@ -124,14 +176,57 @@ app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
   res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters:characters.map(normalizeCatalogImage),player,listings:rawListings.map(x=>publicListing(x,userId,catalogById))});
  }catch(e){console.error("bootstrap",e);res.status(500).json({error:"Could not load game data."});}
 });
-app.get("/api/deals",requireTelegram,async(_req,res)=>{
- try{res.json(await col("waifu_daily_deals").find({expiresAt:{$gt:now()},status:{$ne:"closed"}}).sort({offer:-1,createdAt:1}).limit(10).toArray());}
- catch(e){console.error("deals",e);res.status(500).json({error:"Could not load daily deals."});}
+// Player-specific Daily Deals are generated only when that player opens this page.
+app.get("/api/deals",requireTelegram,async(req,res)=>{
+ const userId=req.telegramUser.id,day=istDayKey(),expiresAt=nextIstMidnight(day);
+ const dealsCol=col("waifu_player_daily_deals"),key={userId,day};
+ try{
+  let daily=await dealsCol.findOne(key);
+  if(!daily){
+   const catalogue=await col("anime_characters_lol").find({}).limit(10000).toArray();
+   const eligible=catalogue.filter(c=>c&&c.id!=null&&dealPrice(c,0));
+   if(!eligible.length)return res.json({day,characters:[],claims:0,remainingClaims:2,expiresAt});
+   for(let i=eligible.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[eligible[i],eligible[j]]=[eligible[j],eligible[i]];}
+   const chosen=eligible.slice(0,10);
+   const counts=await globalGrabCounts(chosen);
+   const characters=chosen.map(character=>{
+    const globalGrabCount=counts.get(String(character.id))||0;
+    const pricing=dealPrice(character,globalGrabCount);
+    return {...normalizeCatalogImage(character),globalGrabCount,...pricing};
+   });
+   const doc={...key,characters,claims:0,claimedCharacterIds:[],createdAt:now(),expiresAt};
+   try{await dealsCol.insertOne(doc);daily=doc;}
+   catch(e){if(e.code!==11000)throw e;daily=await dealsCol.findOne(key);}
+  }
+  if(!daily)return res.status(500).json({error:"Could not create today's deals."});
+  res.json({...daily,remainingClaims:Math.max(0,2-Number(daily.claims||0))});
+ }catch(e){console.error("daily deals",e);res.status(500).json({error:"Could not load daily deals."});}
 });
-app.get("/api/requests",requireTelegram,async(_req,res)=>{
- try{res.json(await col("waifu_daily_requests").find({expiresAt:{$gt:now()},status:{$ne:"closed"}}).sort({createdAt:-1}).limit(100).toArray());}
- catch(e){console.error("requests",e);res.status(500).json({error:"Could not load requests."});}
+app.post("/api/deals/:characterId/claim",requireTelegram,async(req,res)=>{
+ const userId=req.telegramUser.id,day=istDayKey(),session=client.startSession();
+ try{
+  let receipt=null;
+  await session.withTransaction(async()=>{
+   const dealsCol=col("waifu_player_daily_deals"),daily=await dealsCol.findOne({userId,day,expiresAt:{$gt:now()}},{session});
+   if(!daily)throw Object.assign(new Error("Today's Daily Deals have not been loaded."),{status:404});
+   if(Number(daily.claims||0)>=2)throw Object.assign(new Error("You have used both Daily Deal claims for today."),{status:429});
+   const characterDeal=(daily.characters||[]).find(x=>String(x.id)===String(req.params.characterId));
+   if(!characterDeal)throw Object.assign(new Error("This character is not in your Daily Deals."),{status:404});
+   if((daily.claimedCharacterIds||[]).includes(String(req.params.characterId)))throw Object.assign(new Error("You have already claimed this character today."),{status:409});
+   const price=safePrice(characterDeal.price),player=await col("user_collection_lmaoooo").findOne({id:userId},{session});
+   if(!player)throw Object.assign(new Error("Player account not found."),{status:404});
+   if(!price||Number(player.balance||0)<price)throw Object.assign(new Error("Not enough Grabium for this character."),{status:409});
+   const counted=await dealsCol.updateOne({userId,day,claims:{$lt:2},claimedCharacterIds:{$ne:String(req.params.characterId)}},{$inc:{claims:1},$addToSet:{claimedCharacterIds:String(req.params.characterId)}},{session});
+   if(!counted.modifiedCount)throw Object.assign(new Error("Daily claim limit reached or character already claimed."),{status:429});
+   const debit=await col("user_collection_lmaoooo").updateOne({id:userId,balance:{$gte:price}},{$inc:{balance:-price},$push:{characters:characterDeal}},{session});
+   if(!debit.modifiedCount)throw Object.assign(new Error("Your balance changed; claim was not completed."),{status:409});
+   receipt={character:characterDeal,price,balance:Number(player.balance||0)-price,claims:Number(daily.claims||0)+1,remainingClaims:Math.max(0,1-Number(daily.claims||0))};
+  });
+  res.json({ok:true,...receipt});
+ }catch(e){console.error("daily deal claim",e.message);res.status(e.status||500).json({error:e.status?e.message:"Could not complete this claim safely."});}
+ finally{await session.endSession();}
 });
+
 app.get("/api/transactions",requireTelegram,async(req,res)=>{
  try{
   const rows=await col("p2p_listings").find({$or:[{seller_id:req.telegramUser.id,status:"sold"},{buyer_id:req.telegramUser.id,status:"sold"}]}).sort({sold_at:-1}).limit(500).toArray();
@@ -278,37 +373,6 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
 });
 
 // Daily deals: a player can offer a character they own; entries expire after 24 hours.
-app.post("/api/deals",requireTelegram,async(req,res)=>{
- const charId=String(req.body.characterId||"").slice(0,80),offer=safePrice(req.body.offer),userId=req.telegramUser.id;
- if(!charId||!offer)return res.status(400).json({error:"Choose a character and enter a valid offer."});
- try{
-  const player=await col("user_collection_lmaoooo").findOne({id:userId}),character=ownedCharacter(player,charId);
-  if(!character)return res.status(404).json({error:"You do not own that character."});
-  const active=await col("waifu_daily_deals").countDocuments({playerId:userId,expiresAt:{$gt:now()}});
-  if(active>=2)return res.status(429).json({error:"You already have two active deals."});
-  const deal={playerId:userId,playerName:cleanName(req.telegramUser.first_name),character,offer,status:"active",createdAt:now(),expiresAt:plus24h()};
-  const result=await col("waifu_daily_deals").insertOne(deal);res.status(201).json({ok:true,id:result.insertedId});
- }catch(e){console.error("create deal",e);res.status(500).json({error:"Could not submit deal."});}
-});
-app.post("/api/requests",requireTelegram,async(req,res)=>{
- const charId=String(req.body.characterId||"").slice(0,80),offer=safePrice(req.body.offer);
- if(!charId||!offer)return res.status(400).json({error:"Choose a character and enter a valid offer."});
- try{
-  const character=await col("anime_characters_lol").findOne({id:charId});
-  if(!character)return res.status(404).json({error:"Character was not found in the catalogue."});
-  const doc={requesterId:req.telegramUser.id,requesterName:cleanName(req.telegramUser.first_name),character,offer,status:"active",createdAt:now(),expiresAt:plus24h()};
-  const result=await col("waifu_daily_requests").insertOne(doc);res.status(201).json({ok:true,id:result.insertedId});
- }catch(e){console.error("create request",e);res.status(500).json({error:"Could not create request."});}
-});
-app.post("/api/requests/:id/close",requireTelegram,async(req,res)=>{
- if(!validObjectId(req.params.id))return res.status(400).json({error:"Invalid request ID."});
- try{
-  const result=await col("waifu_daily_requests").updateOne({_id:new ObjectId(req.params.id),requesterId:req.telegramUser.id,status:{$ne:"closed"},expiresAt:{$gt:now()}},{$set:{status:"closed",closedAt:now()}});
-  if(!result.modifiedCount)return res.status(404).json({error:"Request not found, expired or not yours."});
-  res.json({ok:true});
- }catch(e){console.error("close request",e);res.status(500).json({error:"Could not close request."});}
-});
-
 // Server-enforced shared daily reward cap; game clients cannot choose arbitrary rewards.
 app.post("/api/games/reward",requireTelegram,async(req,res)=>{
  const game=String(req.body.game||"");
@@ -331,7 +395,7 @@ async function start(){
  if(!BOT_TOKEN)throw new Error("Missing TELEGRAM_BOT_TOKEN environment variable.");
  if(!MONGODB_URI)throw new Error("Missing MONGODB_URI (or MONGO_URL) environment variable.");
  if(!MONGODB_DB)throw new Error("Missing MONGODB_DB (or DB_NAME) environment variable.");
- await client.connect();db=client.db(MONGODB_DB);await db.command({ping:1});dbReady=true;console.log("Connected to MongoDB");
+ await client.connect();db=client.db(MONGODB_DB);await db.command({ping:1});await col("waifu_player_daily_deals").createIndex({userId:1,day:1},{unique:true});dbReady=true;console.log("Connected to MongoDB");
  app.listen(PORT,()=>console.log("Waifu Mini App API listening on "+PORT));
 }
 start().catch(async e=>{console.error("Startup failed:",e.message);try{await client.close()}catch{}process.exit(1)});
