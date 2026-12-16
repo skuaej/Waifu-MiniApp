@@ -79,7 +79,15 @@ function normalizeCharacter(x,characters=[]){
  }
  return match?{...match}: {name:text(x)||"Character",id:text(x)};
 }
-function imageUrl(x){return x.img_url||x.image_url||x.imageUrl||x.image||x.img||x.photo_url||x.photo||x.avatar_url||x.avatar||x.thumbnail||x.cover||x.media?.url||x.images?.[0]||""}
+function imageUrl(x){
+ const value=x.img_url||x.image_url||x.imageUrl||x.image||x.img||x.photo_url||x.photo||x.avatar_url||x.avatar||x.thumbnail||x.cover||x.media?.url||x.images?.[0]||"";
+ if(typeof value!=="string")return "";
+ const src=value.trim();
+ if(/^https?:\\/\\//i.test(src))return src;
+ // The original bot stores Telegram photo file_id values, not HTTP URLs.
+ if(/^[A-Za-z0-9_=-]{20,}$/.test(src))return "/api/image/"+encodeURIComponent(src);
+ return "";
+}
 function rarityMark(r){const s=text(r).toLowerCase();if(s.includes("divine")||s.includes("supreme"))return "🔴";if(s.includes("legend")||s.includes("myst"))return "🟡";if(s.includes("rare")||s.includes("cross"))return "🔵";return "🟠"}
 function makeCard(item,caption="",mode=""){
  const el=document.createElement("article");el.className="card";
