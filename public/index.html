@@ -64,7 +64,7 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const initData=tg?.initData||"",headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
-const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all"};
+const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",collectionMode:"all",visible:{deals:14,market:14,collection:14,requests:14}};
 const text=(v)=>v==null?"":String(v);
 function normalizedId(v){return text(v).trim().replace(/^0+(?=\\d)/,"").toLowerCase()}
 function normalizedLabel(v){return text(v).normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase()}
@@ -114,26 +114,39 @@ function filtersApply(items,searchId,rarityId,eventId,sortId){
  if(sortId){const s=$(sortId).value;if(s==="low")a.sort((x,y)=>Number(x.price??x.offer??0)-Number(y.price??y.offer??0));if(s==="high")a.sort((x,y)=>Number(y.price??y.offer??0)-Number(x.price??x.offer??0));}
  return a;
 }
+function renderPaged(gridId,items,renderItem,key){
+ const grid=$(gridId),old=grid.nextElementSibling;
+ if(old?.classList.contains("load-more"))old.remove();
+ grid.replaceChildren();
+ const shown=items.slice(0,state.visible[key]||14);
+ shown.forEach(item=>grid.append(renderItem(item)));
+ if(items.length>shown.length){
+  const more=document.createElement("button");more.className="load-more wide";more.textContent="Load more ("+(items.length-shown.length)+" remaining)";
+  more.onclick=()=>{state.visible[key]=(state.visible[key]||14)+14;render()};
+  grid.after(more);
+ }
+ return shown.length;
+}
 function render(){
  const chars=state.boot?.characters||[],ownedRaw=state.boot?.player?.characters||state.boot?.player?.collection||[];
  const owned=ownedRaw.map(x=>normalizeCharacter(x,chars));
  const listings=state.boot?.listings||[];
  let deals=state.deals;
- $("dealGrid").replaceChildren();deals.slice(0,10).forEach(x=>$("dealGrid").append(makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal")));if(!deals.length)empty($("dealGrid"),"No active deals right now.");
+ if(!deals.length)empty($("dealGrid"),"No active deals right now.");else renderPaged("dealGrid",deals,x=>makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal"),"deals");
  const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
  const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
- $("marketGrid").replaceChildren();market.forEach(x=>{const c=normalizeCharacter(x.character||x,chars);$("marketGrid").append(makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},(state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to player":"Bought from player"):(x.expired?"EXPIRED · ":"")+"Listed by "+(x.seller_name||x.player_name||"player")),state.marketMode==="browse"?"listing":"history"))});if(!market.length)empty($("marketGrid"),"No listings match these filters.");
+ if(!market.length)empty($("marketGrid"),"No listings match these filters.");else renderPaged("marketGrid",market,x=>{const c=normalizeCharacter(x.character||x,chars);const who=state.marketMode==="sold"?(x.buyer_name||x.buyer_username||"Unknown player"):(x.seller_name||x.seller_username||x.player_name||"Unknown player");const caption=state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to "+who:"Bought from "+who):(x.expired?"EXPIRED · ":"")+"Listed by "+who;return makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},caption,state.marketMode==="browse"?"listing":"history")},"market");
  const colItems=state.collectionMode==="listings"?listings.filter(x=>Number(x.seller_id)===Number(state.boot?.user?.id)).map(x=>({...normalizeCharacter(x.character||x,chars),...x,name:x.character?.name||x.name,img_url:x.character?.img_url||x.img_url})):owned;
  const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
- $("collectionGrid").replaceChildren();filtered.forEach(x=>$("collectionGrid").append(makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection")));if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");
- $("requestGrid").replaceChildren();state.requests.forEach(x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.requesterName||x.requester_name||x.playerName||x.player_name||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const waiting=document.createElement("p");waiting.className="caption";waiting.textContent="WAITING · Your request";c.querySelector(".info").append(waiting);const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!state.requests.length)empty($("requestGrid"),"No active requests.");
+ if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");else renderPaged("collectionGrid",filtered,x=>makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection"),"collection");
+ if(state.requests.length)renderPaged("requestGrid",state.requests,x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.requesterName||x.requester_name||x.playerName||x.player_name||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const waiting=document.createElement("p");waiting.className="caption";waiting.textContent="WAITING · Your request";c.querySelector(".info").append(waiting);const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}return c},"requests");if(!state.requests.length)empty($("requestGrid"),"No active requests.");
 }
 function showDetails(item,mode){
  const root=$("modalRoot");root.replaceChildren();const overlay=document.createElement("div");overlay.className="overlay";overlay.onclick=e=>{if(e.target===overlay)root.replaceChildren()};
  const d=document.createElement("div");d.className="dialog";const src=imageUrl(item);if(src){const im=document.createElement("img");im.src=src;im.alt=item.name||"Character";d.append(im)}
  const close=document.createElement("button");close.className="close";close.textContent="×";close.onclick=()=>root.replaceChildren();d.append(close);
  const body=document.createElement("div");body.className="dialogbody";const h=document.createElement("h3");h.textContent=item.name||item.character_name||"Character";const desc=document.createElement("p");desc.textContent=[item.id?"#"+item.id:"",item.anime||"",item.rarity||""].filter(Boolean).join(" · ");body.append(h,desc);
- if(item.seller_name){const p=document.createElement("p");p.textContent="Listed by "+item.seller_name;body.append(p)}
+ if(item.seller_name||item.buyer_name){const p=document.createElement("p");p.textContent=item.buyer_name?"Sold to "+item.buyer_name:"Listed by "+item.seller_name;body.append(p)}
  if(item.price!=null){const p=document.createElement("p");p.textContent="Listing price: ₲ "+item.price;body.append(p)}
  if(item.offer!=null){const p=document.createElement("p");p.textContent="Offer: ₲ "+item.offer;body.append(p)}
  const addButton=(label,cls,fn)=>{const b=document.createElement("button");b.className=(cls||"")+" wide";b.textContent=label;b.onclick=fn;body.append(b)};
@@ -161,7 +174,7 @@ function openSubmitDialog(kind){
 async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
  try{const [boot,deals,requests,filters,transactions]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.filters=filters||{};
- const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
+ state.visible={deals:14,market:14,collection:14,requests:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
  const catalogue=boot.characters||[],owned=(boot.player?.characters||boot.player?.collection||[]).map(x=>normalizeCharacter(x,catalogue));const rarities=[...(state.filters.rarities||[]),...catalogue.map(x=>x.rarity),...owned.map(x=>x.rarity)];const events=[...(state.filters.types||[]),...catalogue.flatMap(x=>[x.event,x.type]),...owned.flatMap(x=>[x.event,x.type])];fillSelect("marketRarity",rarities);fillSelect("collectionRarity",rarities);fillSelect("marketEvent",events);fillSelect("collectionEvent",events);
  $("status").textContent="Connected to Telegram · Data synced";render();
  }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","requestGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
