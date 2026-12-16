@@ -45,7 +45,7 @@ function ownedCharacter(player,charId){
 }
 function imageFrom(doc){
   const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.media?.url,doc?.images?.[0]?.url,doc?.images?.[0]];
-  const found=candidates.find(v=>typeof v==="string"&&/^https?:\\/\\//i.test(v.trim()));
+  const found=candidates.find(v=>typeof v==="string"&&(v.trim().startsWith("https://")||v.trim().startsWith("http://")));
   if(found)return found.trim();
   // The original Pyrogram bot stores Telegram photo file_id values in img_url.
   const fileId=candidates.find(v=>typeof v==="string"&&/^[A-Za-z0-9_=-]{20,}$/.test(v.trim()));
@@ -88,7 +88,7 @@ app.get("/api/image/:fileId",async(req,res)=>{
   const contentType=fileResponse.headers.get("content-type")||"application/octet-stream";
   if(!contentType.startsWith("image/"))return res.status(415).end();
   const bytes=Buffer.from(await fileResponse.arrayBuffer());
-  if(bytes.length>15*1024*1024)return res.status(413).end();
+  if(bytes.length>20*1024*1024)return res.status(413).end();
   res.set("Content-Type",contentType);
   res.set("Cache-Control","public, max-age=3600, stale-while-revalidate=86400");
   res.set("X-Content-Type-Options","nosniff");
