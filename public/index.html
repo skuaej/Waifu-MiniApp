@@ -128,6 +128,7 @@ function renderPaged(gridId,items,renderItem,key){
  return shown.length;
 }
 function render(){
+ document.querySelectorAll(".load-more").forEach(b=>b.remove());
  const chars=state.boot?.characters||[],ownedRaw=state.boot?.player?.characters||state.boot?.player?.collection||[];
  const owned=ownedRaw.map(x=>normalizeCharacter(x,chars));
  const listings=state.boot?.listings||[];
