@@ -84,7 +84,9 @@ function imageUrl(x){
  if(typeof value!=="string")return "";
  const src=value.trim();
  if(src.startsWith("https://")||src.startsWith("http://"))return src;
- // The original bot stores Telegram photo file_id values, not HTTP URLs.
+ // Accept the same-origin proxy path produced by the backend normalizer.
+ if(src.startsWith("/api/image/"))return src;
+ // Telegram Bot API file_id values are served through the image proxy.
  if(/^[A-Za-z0-9_=-]{20,}$/.test(src))return "/api/image/"+encodeURIComponent(src);
  return "";
 }
