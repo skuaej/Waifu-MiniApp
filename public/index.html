@@ -138,7 +138,7 @@ function render(){
  const listings=state.boot?.listings||[];
  let deals=state.deals;
  if(!deals.length)empty($("dealGrid"),"No Daily Deals loaded yet.");else renderPaged("dealGrid",deals,x=>{
-  const c=normalizeCharacter(x,chars),card=makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},"Globally grabbed "+Number(x.globalGrabCount||0)+" times","deal");
+  const c=normalizeCharacter(x,chars),catalogMatch=chars.find(ch=>normalizedId(ch.id)===normalizedId(x.id)),cardData={...c,...x,name:c.name,img_url:catalogMatch?.img_url||c.img_url||x.img_url,img_fallback_url:catalogMatch?.img_fallback_url||c.img_fallback_url||x.img_fallback_url},card=makeCard(cardData,"Globally grabbed "+Number(x.globalGrabCount||0)+" times","deal");
   const claim=document.createElement("button");claim.className="primary wide";claim.textContent="Claim · ₲ "+Number(x.price||0);claim.disabled=Number(state.dailyMeta?.remainingClaims||0)<=0;claim.onclick=async e=>{e.stopPropagation();try{const result=await api("deals/"+encodeURIComponent(x.id)+"/claim",{method:"POST",body:"{}"});state.dailyMeta={...state.dailyMeta,claims:result.claims,remainingClaims:result.remainingClaims};$("wallet").textContent="◉ ₲ "+result.balance;await loadDailyDeals();$("status").textContent="Character claimed successfully."}catch(err){$("status").textContent=err.message;}};card.append(claim);return card;
  },"deals");
  const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
