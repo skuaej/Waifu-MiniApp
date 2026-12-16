@@ -82,15 +82,17 @@ function normalizeCharacter(x,characters=[]){
  return match?{...match}: {name:text(x)||"Character",id:text(x)};
 }
 function imageUrl(x){
- const value=x.img_url||x.image_url||x.imageUrl||x.image||x.img||x.photo_url||x.photo||x.avatar_url||x.avatar||x.thumbnail||x.cover||x.media?.url||x.images?.[0]||"";
- if(typeof value!=="string")return "";
- const src=value.trim();
- if(src.startsWith("https://")||src.startsWith("http://"))return src;
- // Accept the same-origin proxy path produced by the backend normalizer.
- if(src.startsWith("/api/image/"))return src;
- // Telegram Bot API file_id values are served through the image proxy.
- if(/^[A-Za-z0-9_=-]{20,}$/.test(src))return "/api/image/"+encodeURIComponent(src);
- return "";
+ const values=[];
+ const collect=(value,depth=0)=>{
+  if(value==null||depth>3)return;
+  if(typeof value==="string"){values.push(value.trim());return}
+  if(Array.isArray(value)){value.forEach(v=>collect(v,depth+1));return}
+  if(typeof value==="object")["url","src","file_id","fileId","img_url","image_url","image","photo_url"].forEach(k=>{if(value[k]!=null)collect(value[k],depth+1)});
+ };
+ ["img_url","image_url","imageUrl","image","img","photo_url","photo","avatar_url","avatar","thumbnail","cover","media","images","photos"].forEach(k=>collect(x?.[k]));
+ const src=values.find(v=>v.startsWith("https://")||v.startsWith("http://"))||values.find(v=>v.startsWith("/api/image/"))||values.find(v=>/^[A-Za-z0-9_=-]{20,}$/.test(v))||"";
+ if(src.startsWith("http://")||src.startsWith("https://")||src.startsWith("/api/image/"))return src;
+ return src?"/api/image/"+encodeURIComponent(src):"";
 }
 function rarityMark(r){const s=text(r).toLowerCase();if(s.includes("divine")||s.includes("supreme"))return "🔴";if(s.includes("legend")||s.includes("myst"))return "🟡";if(s.includes("rare")||s.includes("cross"))return "🔵";return "🟠"}
 function makeCard(item,caption="",mode=""){
@@ -105,7 +107,7 @@ function makeCard(item,caption="",mode=""){
  el.addEventListener("click",()=>showDetails(item,mode));return el;
 }
 function empty(node,msg){node.replaceChildren();const e=document.createElement("div");e.className="empty";e.textContent=msg;node.append(e)}
-async function api(path,options={}){const r=await fetch("/api/"+path,{...options,headers:{...headers,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Request failed");return data}
+async function api(path,options={}){const r=await fetch("/api/"+path,{cache:options.cache||"no-store",...options,headers:{...headers,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Request failed");return data}
 function switchTab(tab){state.tab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));if(tab==="deals"&&state.boot)loadDailyDeals();}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 function fillSelect(id,values){const sel=$(id);const first=sel.options[0];sel.replaceChildren(first);[...new Set((values||[]).filter(Boolean).map(v=>text(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)})}
@@ -256,7 +258,8 @@ async function loadDailyDeals(){
   render();
  }catch(e){$("dealNote").textContent="Could not load Daily Deals";$("status").textContent=e.message;}
 }
-document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);$("dealRefresh").onclick=loadDailyDeals;
+document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=async()=>{const label=b.textContent;b.disabled=true;try{await load();}finally{b.disabled=false;b.textContent=label}});
+$("dealRefresh").onclick=async()=>{const b=$("dealRefresh");b.disabled=true;try{await load();await loadDailyDeals()}finally{b.disabled=false}};
 ["marketSearch","marketRarity","marketEvent","marketSort","collectionSearch","collectionRarity","collectionEvent"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",render));
 document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{state.marketMode=b.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===b));render()});
 $("offersSearch").addEventListener("input",renderOffers);
