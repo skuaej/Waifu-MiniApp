@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100d18"><title>Waifu Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{color-scheme:dark;--bg:#100d18;--panel:#1b1626;--panel2:#241d32;--gold:#e8c36a;--muted:#a69bb5;--line:#382d49}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#2b1c3c 0,#100d18 48%);color:#f7f1ff;font:15px system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(82px + env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;justify-content:space-between;padding:16px 2px}h1{font-size:22px;margin:0;color:var(--gold);letter-spacing:.5px}.wallet{border:1px solid #715c37;border-radius:20px;padding:8px 12px;color:var(--gold);background:#241d2b}
+    .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:sticky;top:0;background:#100d18ed;padding:8px 0;z-index:3}
+    button{font:inherit;border:1px solid var(--line);background:var(--panel);color:#d9cfe5;border-radius:12px;padding:10px 7px;cursor:pointer}.tabs button{font-size:12px}.tabs button.active,.primary{background:linear-gradient(135deg,#72542b,#a77b36);color:#fff;border-color:#c39b52}
+    .toolbar{display:flex;justify-content:space-between;align-items:center;margin:14px 0}.toolbar h2{font-size:17px;margin:0}.muted{color:var(--muted);font-size:12px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,#251d33,#181421);border:1px solid var(--line);border-radius:16px;overflow:hidden}.card img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#292136;display:block}.card .info{padding:10px}.name{font-weight:700}.caption{font-size:12px;color:var(--muted);margin-top:4px}.price{color:var(--gold);font-weight:700;margin-top:7px}
+    .empty{padding:26px 12px;text-align:center;border:1px dashed var(--line);border-radius:16px;color:var(--muted);grid-column:1/-1}.filters{display:flex;gap:8px;flex-wrap:wrap}.chip{border-radius:30px;padding:8px 12px}.chip.selected{border-color:var(--gold);color:var(--gold);background:#30243a}
+    .bottom{position:fixed;bottom:0;left:0;right:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#100d18ed;border-top:1px solid var(--line);display:flex;justify-content:center}.bottom span{color:var(--muted);font-size:11px}
+    .hidden{display:none!important}.status{padding:10px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+<header><h1>✦ WAIFU</h1><div class="wallet" id="wallet">◈ -- coins</div></header>
+<nav class="tabs" id="tabs">
+  <button class="active" data-tab="deals">Deals</button><button data-tab="market">Market</button><button data-tab="collection">Collection</button><button data-tab="offers">Offers</button><button data-tab="games">Games</button>
+</nav>
+<main>
+  <section id="deals"><div class="toolbar"><h2>Daily Deals</h2><span class="muted">Top 10 · 24h</span></div><div class="grid" id="dealGrid"><div class="empty">Loading deals…</div></div></section>
+  <section id="market" class="hidden"><div class="toolbar"><h2>Marketplace</h2><button id="filterBtn">FILTER</button></div><div id="filterPanel" class="card info hidden"><div class="toolbar"><b>FILTER TYPE</b><button id="filterBack">Back</button></div><div class="filters" id="filterTypes"></div><hr style="border-color:var(--line)"><b>FILTER VALUE</b><div class="filters" id="filterValues" style="margin-top:10px"></div></div><div class="grid" id="marketGrid"><div class="empty">Open from Telegram to load listings.</div></div></section>
+  <section id="collection" class="hidden"><div class="toolbar"><h2>My Collection</h2></div><div class="grid" id="collectionGrid"><div class="empty">Your collection will appear here.</div></div></section>
+  <section id="offers" class="hidden"><div class="toolbar"><h2>Daily Requests</h2><span class="muted">Expires in 24h</span></div><div class="grid" id="requestGrid"><div class="empty">No active requests.</div></div></section>
+  <section id="games" class="hidden"><div class="toolbar"><h2>Games</h2><span class="muted">Daily cap: 100 coins</span></div><div class="card info"><b>Coming soon</b><p class="muted">Two original mini-games will be added here. Daily coin rewards must be verified by the server.</p></div></section>
+  <div id="status" class="status">Open this Mini App through your Telegram bot.</div>
+</main>
+<div class="bottom"><span>WAIFU MINI APP · Secure Telegram session</span></div>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const initData=tg?.initData||"";
+const headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
+const $=id=>document.getElementById(id);
+function card(item,caption=""){
+ const el=document.createElement("article");el.className="card";
+ const img=document.createElement("img");img.loading="lazy";img.src=item.image_url||item.image||item.img||"";img.alt=item.name||item.character_name||"Character";img.onerror=()=>{img.style.display="none"};
+ const info=document.createElement("div");info.className="info";
+ const name=document.createElement("div");name.className="name";name.textContent=item.name||item.character_name||"Character";
+ const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.player_name||item.username||"";
+ const price=document.createElement("div");price.className="price";price.textContent=item.offer!=null?item.offer+" coins":item.price!=null?item.price+" coins":"";
+ info.append(name,cap,price);el.append(img,info);return el;
+}
+async function api(path){const r=await fetch("/api/"+path,{headers});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"API request failed");return r.json()}
+function showEmpty(node,msg){node.replaceChildren();const e=document.createElement("div");e.className="empty";e.textContent=msg;node.append(e)}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))}));
+$("filterBtn").onclick=()=>$("filterPanel").classList.toggle("hidden");$("filterBack").onclick=()=>$("filterPanel").classList.add("hidden");
+async function load(){
+ if(!initData){$("status").textContent="Launch this page from your Telegram bot. Browser preview does not have a verified Telegram session.";return}
+ try{
+  const [boot,deals,requests,filters]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters")]);
+  $("status").textContent="Connected as "+(boot.user.firstName||"Player");
+  const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◈ "+balance+" coins";
+  $("dealGrid").replaceChildren();(deals||[]).forEach(x=>$("dealGrid").append(card(x,"Added by "+(x.playerName||x.username||"player"))));if(!deals?.length)showEmpty($("dealGrid"),"No deals submitted yet.");
+  $("marketGrid").replaceChildren();(boot.listings||[]).forEach(x=>$("marketGrid").append(card(x,(x.expired?"EXPIRED · ":"")+"Listed by "+(x.player_name||x.username||"player"))));if(!boot.listings?.length)showEmpty($("marketGrid"),"No marketplace listings found.");
+  $("collectionGrid").replaceChildren();const owned=boot.player?.characters||boot.player?.collection||[];owned.forEach(x=>$("collectionGrid").append(card(typeof x==="object"?x:{name:String(x)})));if(!owned.length)showEmpty($("collectionGrid"),"No collection entries found.");
+  $("requestGrid").replaceChildren();requests.forEach(x=>{const c=card(x,"Requested by "+(x.playerName||x.username||"player"));if(x.requesterId===boot.user.id){const b=document.createElement("button");b.className="primary";b.textContent="Close Request";b.onclick=async()=>{try{await fetch("/api/requests/"+x._id+"/close",{method:"POST",headers});load()}catch(e){$("status").textContent=e.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!requests.length)showEmpty($("requestGrid"),"No active requests.");
+  const types=["Event","Rarity"];$("filterTypes").replaceChildren();types.forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=()=>renderValues(t,filters);$("filterTypes").append(b)});renderValues("Event",filters);
+ }catch(e){$("status").textContent=e.message}
+}
+function renderValues(type,filters){const values=type==="Rarity"?(filters.rarities||[]):(filters.types||[]);$("filterValues").replaceChildren();values.forEach(v=>{const b=document.createElement("button");b.className="chip";b.textContent=v;b.onclick=()=>{document.querySelectorAll("#filterValues button").forEach(x=>x.classList.toggle("selected",x===b))};$("filterValues").append(b)})}
+load();
+</script>
+</body></html>
