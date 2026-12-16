@@ -50,7 +50,15 @@ function showEmpty(node,msg){node.replaceChildren();const e=document.createEleme
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))}));
 $("filterBtn").onclick=()=>$("filterPanel").classList.toggle("hidden");$("filterBack").onclick=()=>$("filterPanel").classList.add("hidden");
 async function load(){
- if(!initData){$("status").textContent="Launch this page from your Telegram bot. Browser preview does not have a verified Telegram session.";return}
+ if(!initData){
+  const message="Telegram session not detected. Open this Mini App using the bot's Menu button or Web App button inside Telegram.";
+  $("status").textContent=message;
+  showEmpty($("dealGrid"),message);
+  showEmpty($("marketGrid"),"Open this app from Telegram to load marketplace listings.");
+  showEmpty($("collectionGrid"),"Open this app from Telegram to load your collection.");
+  showEmpty($("requestGrid"),"Open this app from Telegram to load daily requests.");
+  return;
+ }
  try{
   const [boot,deals,requests,filters]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters")]);
   $("status").textContent="Connected as "+(boot.user.firstName||"Player");
@@ -60,7 +68,13 @@ async function load(){
   $("collectionGrid").replaceChildren();const owned=boot.player?.characters||boot.player?.collection||[];owned.forEach(x=>$("collectionGrid").append(card(typeof x==="object"?x:{name:String(x)})));if(!owned.length)showEmpty($("collectionGrid"),"No collection entries found.");
   $("requestGrid").replaceChildren();requests.forEach(x=>{const c=card(x,"Requested by "+(x.playerName||x.username||"player"));if(x.requesterId===boot.user.id){const b=document.createElement("button");b.className="primary";b.textContent="Close Request";b.onclick=async()=>{try{await fetch("/api/requests/"+x._id+"/close",{method:"POST",headers});load()}catch(e){$("status").textContent=e.message}};c.querySelector(".info").append(b)}$("requestGrid").append(c)});if(!requests.length)showEmpty($("requestGrid"),"No active requests.");
   const types=["Event","Rarity"];$("filterTypes").replaceChildren();types.forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=()=>renderValues(t,filters);$("filterTypes").append(b)});renderValues("Event",filters);
- }catch(e){$("status").textContent=e.message}
+ }catch(e){
+  $("status").textContent="Could not load app data: "+e.message;
+  showEmpty($("dealGrid"),"Unable to load deals. Check the Telegram session and database connection.");
+  showEmpty($("marketGrid"),"Unable to load marketplace listings.");
+  showEmpty($("collectionGrid"),"Unable to load your collection.");
+  showEmpty($("requestGrid"),"Unable to load daily requests.");
+ }
 }
 function renderValues(type,filters){const values=type==="Rarity"?(filters.rarities||[]):(filters.types||[]);$("filterValues").replaceChildren();values.forEach(v=>{const b=document.createElement("button");b.className="chip";b.textContent=v;b.onclick=()=>{document.querySelectorAll("#filterValues button").forEach(x=>x.classList.toggle("selected",x===b))};$("filterValues").append(b)})}
 load();
