@@ -199,7 +199,7 @@ app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
   const [characters,player,rawListings]=await Promise.all([
    col("anime_characters_lol").find({}).limit(5000).toArray(),
    col("user_collection_lmaoooo").findOne({$or:[{id:userId},{id:String(userId)}]}),
-   col("p2p_listings").find({status:"active"}).sort({created_at:-1}).limit(300).toArray()
+   col("p2p_listings").find({status:"active"}).sort({updated_at:-1,created_at:-1}).limit(300).toArray()
   ]);
   const catalogById=new Map(characters.map(c=>[normalizeCharId(c.id),c]));
   if(player){player.characters=mergeOwnedWithCatalog(player.characters,characters);}
@@ -381,9 +381,8 @@ app.post("/api/listings",requireTelegram,async(req,res)=>{
   const day=istDayKey(),dayStart=new Date(nextIstMidnight(day).getTime()-86400000);
   const dailyListingCount=await col("p2p_listings").countDocuments({seller_id:userId,created_at:{$gte:dayStart}});
   if(dailyListingCount>=20)return res.status(429).json({error:"Daily listing limit reached. You can create up to 20 listings per day. Try again after midnight IST."});
-  const ownedCopies=(player.characters||[]).filter(c=>normalizeCharId(c?.id)===normalizeCharId(charId)).length;
-  const activeCopies=await col("p2p_listings").countDocuments({seller_id:userId,char_id:charId,status:"active"});
-  if(activeCopies>=ownedCopies)return res.status(409).json({error:"All copies of this character are already listed."});
+  const existingListing=await col("p2p_listings").findOne({seller_id:userId,char_id:{$in:[charId,...(Number.isFinite(Number(charId))?[Number(charId)]:[])]},status:"active"});
+  if(existingListing)return res.status(409).json({error:"This character is already listed. The same character cannot be listed again. If you want to list it again, edit the price on your existing listing."});
   const created_at=now(),listing={listing_id:crypto.randomUUID(),seller_id:userId,seller_name:cleanName(req.telegramUser.first_name),char_id:charId,character,price,status:"active",created_at};
   await col("p2p_listings").insertOne(listing);res.status(201).json({ok:true,listing});
  }catch(e){console.error("create listing",e);res.status(500).json({error:"Could not publish listing."});}
