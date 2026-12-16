@@ -28,9 +28,10 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 <header class="topbar"><div class="brand"><span class="brandmark">✦</span><span>Waifu Market</span></div><div class="wallet" id="wallet">◉ --</div></header>
 <main>
 <section id="deals">
- <div class="pagehead"><div><h2>Your deals</h2><div class="sub" id="dealNote">Top 10 deals · Refreshes daily</div></div><button class="refresh" data-refresh aria-label="Refresh">↻</button></div>
- <div class="actions"><button id="shareDeals">Share my deals</button><button id="dealRequests">Deal requests</button></div>
- <div class="grid" id="dealGrid"><div class="empty">Loading deals…</div></div>
+ <div class="pagehead"><div><h2>Daily Deals</h2><div class="sub" id="dealNote">Your personal 10 deals · Resets at midnight IST</div></div><button class="refresh" id="dealRefresh" aria-label="Refresh Daily Deals">↻</button></div>
+ <div class="sub" id="claimNote">2 claims available today</div>
+ <div class="actions"><button id="shareDeals">Share Daily Deals</button></div>
+ <div class="grid" id="dealGrid"><div class="empty">Open Daily Deals to generate your list…</div></div>
 </section>
 <section id="market" class="hidden">
  <div class="pagehead"><div><h2>Marketplace</h2><div class="sub">Browse characters listed by other players.</div></div><button class="refresh" data-refresh>↻</button></div>
@@ -51,10 +52,6 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
  <div class="subtabs"><button class="active" data-offers="received">Received</button><button data-offers="sent">Sent</button></div>
  <input class="search" id="offersSearch" placeholder="⌕  Search by character, anime or ID">
  <div class="grid" id="offersGrid"><div class="empty">Loading offers…</div></div>
- <div style="height:1px;background:var(--line);margin:26px 0"></div>
- <div class="pagehead"><div><h2>Character requests</h2><div class="sub">Requests expire after 24 hours.</div></div></div>
- <div class="actions"><button id="newRequest">Create request</button></div>
- <div class="grid" id="requestGrid"><div class="empty">Loading requests…</div></div>
 </section>
 <section id="games" class="hidden">
  <div class="pagehead"><div><h2>Games</h2><div class="sub">Play and earn Grabium.</div></div></div>
@@ -69,7 +66,7 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const initData=tg?.initData||"",headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"};
-const $=id=>document.getElementById(id);let state={boot:null,deals:[],requests:[],transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",offersMode:"received",offers:[],collectionMode:"all",visible:{deals:14,market:14,collection:14,requests:14}};
+const $=id=>document.getElementById(id);let state={boot:null,deals:[],dailyMeta:null,transactions:[],filters:{types:[],rarities:[]},tab:"deals",marketMode:"browse",offersMode:"received",offers:[],collectionMode:"all",visible:{deals:14,market:14,collection:14}};
 const text=(v)=>v==null?"":String(v);
 function normalizedId(v){return text(v).trim().replace(/^0+(?=\\d)/,"").toLowerCase()}
 function normalizedLabel(v){return text(v).normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase()}
@@ -109,7 +106,7 @@ function makeCard(item,caption="",mode=""){
 }
 function empty(node,msg){node.replaceChildren();const e=document.createElement("div");e.className="empty";e.textContent=msg;node.append(e)}
 async function api(path,options={}){const r=await fetch("/api/"+path,{...options,headers:{...headers,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Request failed");return data}
-function switchTab(tab){state.tab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));}
+function switchTab(tab){state.tab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hidden",s.id!==tab));if(tab==="deals"&&state.boot)loadDailyDeals();}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 function fillSelect(id,values){const sel=$(id);const first=sel.options[0];sel.replaceChildren(first);[...new Set((values||[]).filter(Boolean).map(v=>text(v).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.append(o)})}
 function filtersApply(items,searchId,rarityId,eventId,sortId){
@@ -138,18 +135,21 @@ function render(){
  const owned=ownedRaw.map(x=>normalizeCharacter(x,chars));
  const listings=state.boot?.listings||[];
  let deals=state.deals;
- if(!deals.length)empty($("dealGrid"),"No active deals right now.");else renderPaged("dealGrid",deals,x=>makeCard(normalizeCharacter(x.character||x,chars),"Added by "+(x.playerName||x.player_name||x.username||"player"),"deal"),"deals");
+ if(!deals.length)empty($("dealGrid"),"No Daily Deals loaded yet.");else renderPaged("dealGrid",deals,x=>{
+  const c=normalizeCharacter(x,chars),card=makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},"Globally grabbed "+Number(x.globalGrabCount||0)+" times","deal");
+  const claim=document.createElement("button");claim.className="primary wide";claim.textContent="Claim · ₲ "+Number(x.price||0);claim.disabled=Number(state.dailyMeta?.remainingClaims||0)<=0;claim.onclick=async e=>{e.stopPropagation();try{const result=await api("deals/"+encodeURIComponent(x.id)+"/claim",{method:"POST",body:"{}"});state.dailyMeta={...state.dailyMeta,claims:result.claims,remainingClaims:result.remainingClaims};$("wallet").textContent="◉ ₲ "+result.balance;await loadDailyDeals();$("status").textContent="Character claimed successfully."}catch(err){$("status").textContent=err.message;}};card.append(claim);return card;
+ },"deals");
  const source=state.marketMode==="browse"?listings.filter(x=>Number(x.seller_id)!==Number(state.boot?.user?.id)):state.transactions.filter(x=>state.marketMode==="sold"?Number(x.seller_id)===Number(state.boot?.user?.id):Number(x.buyer_id)===Number(state.boot?.user?.id));
  const market=filtersApply(source,"marketSearch","marketRarity","marketEvent","marketSort");
  if(!market.length)empty($("marketGrid"),"No listings match these filters.");else renderPaged("marketGrid",market,x=>{const c=normalizeCharacter(x.character||x,chars);const who=state.marketMode==="sold"?(x.buyer_name||x.buyer_username||"Unknown player"):(x.seller_name||x.seller_username||x.player_name||"Unknown player");const caption=state.marketMode!=="browse"?(state.marketMode==="sold"?"Sold to "+who:"Bought from "+who):(x.expired?"EXPIRED · ":"")+"Listed by "+who;const card=makeCard({...c,...x,name:c.name,img_url:c.img_url||x.img_url},caption,state.marketMode==="browse"?"listing":"history");if(state.marketMode==="browse"&&Number(x.seller_id)!==Number(state.boot?.user?.id)&&!x.expired){const actions=document.createElement("div");actions.className="card-actions";const buy=document.createElement("button");buy.className="primary";buy.textContent="Buy character";buy.onclick=e=>{e.stopPropagation();showDetails({...c,...x},"listing")};const offer=document.createElement("button");offer.textContent="Make an offer";offer.onclick=e=>{e.stopPropagation();openOfferDialog(x)};const share=document.createElement("button");share.className="copy";share.textContent="Share";share.onclick=e=>{e.stopPropagation();shareListing({...c,...x})};actions.append(buy,offer,share);card.append(actions)}return card},"market");
  const colItems=state.collectionMode==="listings"?listings.filter(x=>Number(x.seller_id)===Number(state.boot?.user?.id)).map(x=>({...normalizeCharacter(x.character||x,chars),...x,name:x.character?.name||x.name,img_url:x.character?.img_url||x.img_url})):owned;
  const filtered=filtersApply(colItems,"collectionSearch","collectionRarity","collectionEvent",null);
  if(!filtered.length)empty($("collectionGrid"),state.collectionMode==="listings"?"You have no active listings.":"No matching characters found in your collection.");else renderPaged("collectionGrid",filtered,x=>makeCard(x,x.anime||"",state.collectionMode==="listings"?"listing":"collection"),"collection");
- if(state.requests.length)renderPaged("requestGrid",state.requests,x=>{const c=makeCard(normalizeCharacter(x.character||x,chars),"Requested by "+(x.requesterName||x.requester_name||x.playerName||x.player_name||"player"),"request");if(Number(x.requesterId)===Number(state.boot?.user?.id)){const waiting=document.createElement("p");waiting.className="caption";waiting.textContent="WAITING · Your request";c.querySelector(".info").append(waiting);const b=document.createElement("button");b.className="primary wide";b.textContent="Close request";b.onclick=async e=>{e.stopPropagation();try{await api("requests/"+x._id+"/close",{method:"POST"});await load()}catch(err){$("status").textContent=err.message}};c.querySelector(".info").append(b)}return c},"requests");if(!state.requests.length)empty($("requestGrid"),"No active requests.");
+
 }
 function listingDeepLink(item){
  const id=text(item.listing_id||item._id).trim();
- return id?"https://t.me/Grab_Your_Waifu_Bot?startapp=listing_"+encodeURIComponent(id):"";
+ return id?"https://t.me/slice_character_bot?startapp=listing_"+encodeURIComponent(id):"";
 }
 async function shareListing(item){
  const url=listingDeepLink(item);
@@ -239,21 +239,30 @@ function openSubmitDialog(kind){
 }
 async function load(){
  if(!initData){$("status").textContent="Telegram session not detected. Open this Mini App using your bot's Menu button or Web App button.";return}
- try{const [boot,deals,requests,filters,transactions,offers]=await Promise.all([api("bootstrap"),api("deals"),api("requests"),api("filters"),api("transactions"),api("offers")]);state.boot=boot;state.deals=deals||[];state.requests=requests||[];state.transactions=transactions||[];state.offers=offers||[];state.filters=filters||{};
- state.visible={deals:14,market:14,collection:14,requests:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
+ try{const [boot,filters,transactions,offers]=await Promise.all([api("bootstrap"),api("filters"),api("transactions"),api("offers")]);state.boot=boot;state.transactions=transactions||[];state.offers=offers||[];state.filters=filters||{};
+ state.visible={deals:14,market:14,collection:14};const balance=boot.player?.balance??boot.player?.coins??"--";$("wallet").textContent="◉ ₲ "+balance;
  const catalogue=boot.characters||[],owned=(boot.player?.characters||boot.player?.collection||[]).map(x=>normalizeCharacter(x,catalogue));const rarities=[...(state.filters.rarities||[]),...catalogue.map(x=>x.rarity),...owned.map(x=>x.rarity)];const events=[...(state.filters.types||[]),...catalogue.flatMap(x=>[x.event,x.type]),...owned.flatMap(x=>[x.event,x.type])];fillSelect("marketRarity",rarities);fillSelect("collectionRarity",rarities);fillSelect("marketEvent",events);fillSelect("collectionEvent",events);
  $("status").textContent="Connected to Telegram · Data synced";render();renderOffers();const listingParam=new URLSearchParams(location.search).get("listing");if(listingParam){const shared=(boot.listings||[]).find(x=>String(x.listing_id)===listingParam);if(shared){switchTab("market");showDetails(shared,"listing")}}
- }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","requestGrid","offersGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
+ if(state.tab==="deals")await loadDailyDeals();
+ }catch(e){$("status").textContent="Connection error: "+e.message;["dealGrid","marketGrid","collectionGrid","offersGrid"].forEach(id=>empty($(id),"Unable to load data. Please reopen the Mini App from Telegram."))}
 }
-document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);
+async function loadDailyDeals(){
+ if(!state.boot||!initData)return;
+ $("dealNote").textContent="Loading your personal Daily Deals…";
+ try{
+  const data=await api("deals");state.deals=data.characters||[];state.dailyMeta=data;
+  $("dealNote").textContent="Your personal "+state.deals.length+" deals · Resets at midnight IST";
+  $("claimNote").textContent=Number(data.remainingClaims||0)+" of 2 claims remaining today";
+  render();
+ }catch(e){$("dealNote").textContent="Could not load Daily Deals";$("status").textContent=e.message;}
+}
+document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=load);$("dealRefresh").onclick=loadDailyDeals;
 ["marketSearch","marketRarity","marketEvent","marketSort","collectionSearch","collectionRarity","collectionEvent"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",render));
 document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{state.marketMode=b.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===b));render()});
 $("offersSearch").addEventListener("input",renderOffers);
 document.querySelectorAll("[data-offers]").forEach(b=>b.onclick=()=>{state.offersMode=b.dataset.offers;document.querySelectorAll("[data-offers]").forEach(x=>x.classList.toggle("active",x===b));renderOffers()});
 document.querySelectorAll("[data-collection]").forEach(b=>b.onclick=()=>{state.collectionMode=b.dataset.collection;document.querySelectorAll("[data-collection]").forEach(x=>x.classList.toggle("active",x===b));$("collectionTitle").textContent=state.collectionMode==="listings"?"Your listings":"Your collection";$("collectionSub").textContent=state.collectionMode==="listings"?"Change prices or take characters off the market.":"Tap a character to view its details or list an available copy.";render()});
-$("dealRequests").onclick=()=>switchTab("offers");
-$("shareDeals").onclick=()=>openSubmitDialog("deal");
-$("newRequest").onclick=()=>openSubmitDialog("request");
+$("shareDeals").onclick=()=>{const url="https://t.me/slice_character_bot";const message="Open Daily Deals in Slice Character: "+url;if(navigator.share)navigator.share({title:"Daily Deals",text:message}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(message).then(()=>$("status").textContent="Daily Deals link copied.");else $("status").textContent=message;};
 load();
 </script>
 </body></html>
