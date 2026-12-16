@@ -41,8 +41,20 @@ Included: Telegram authentication middleware, health route, read endpoints for t
 
 Not yet implemented: create/edit deal and request flows, actual marketplace purchase/sale transaction, full schema mapping, Offers workflow, playable games, server-enforced 100-coin daily game cap, and automatic expiry/index jobs. These need to be completed and tested against the real bot schema before production use.
 
-## Deploy
-- Backend: Render or Koyeb (Node web service)
-- Frontend: currently served by Express from the same service; alternatively split `public/` to Vercel and configure an API base URL/CORS.
-- Set the Telegram bot's Web App URL to the deployed HTTPS URL using BotFather.
-- Free hosting tiers may sleep or have resource limits. Use a persistent database and configure health checks.
+## Deploy on Render (single service)
+1. Create a new **Web Service** from `skuaej/Waifu-MiniApp`.
+2. Choose the Node runtime and the free instance if available.
+3. Build command: `npm install`
+4. Start command: `npm start`
+5. Before the first deploy, add these environment variables in Render's Environment settings:
+   - `TELEGRAM_BOT_TOKEN` — the newly rotated token for the bot that owns this Mini App.
+   - `MONGODB_URI` — the newly rotated MongoDB connection string.
+   - `MONGODB_DB` — the exact database name used by the existing bot.
+   - `NODE_ENV` — `production`
+6. Save the environment settings, then deploy. The server intentionally exits at startup if required secrets are missing, and `/api/health` reports success only after MongoDB connects.
+7. After deployment, open `https://YOUR-SERVICE.onrender.com/api/health`. Expected response includes `"ok":true` and `"database":"connected"`.
+8. In `@BotFather`, configure the Mini App / Web App URL to the service's HTTPS root URL.
+
+The Mini App backend reads the existing bot database, so MongoDB network access must allow the hosting service to connect. Keep database credentials private; never paste them into chat or commit them to GitHub. Do not enable marketplace purchases or game rewards until the remaining write workflows and transaction safeguards are implemented and tested.
+
+The frontend is currently served by Express from this same service; Vercel is not required for the initial deployment. Free hosting tiers may sleep or have resource limits.
