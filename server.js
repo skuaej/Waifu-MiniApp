@@ -326,8 +326,9 @@ app.post("/api/offers/:id/accept",requireTelegram,async(req,res)=>{
    if(!price||Number(buyer.balance||0)<price)throw Object.assign(new Error("Buyer does not have enough Grabium to complete this offer."),{status:409});
    const claimed=await col("p2p_offers").updateOne({_id:offer._id,status:"pending",expires_at:{$gt:now()}},{$set:{status:"accepted",accepted_at:now()}},{session});
    if(!claimed.modifiedCount)throw Object.assign(new Error("This offer has already been handled."),{status:409});
-   const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,characters:{$elemMatch:{id:offer.char_id}}},{$pull:{characters:{id:offer.char_id}},$inc:{balance:price}},{session});
+   const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,"characters.id":offer.char_id},{$unset:{"characters.$":""},$inc:{balance:price}},{session});
    if(!pull.modifiedCount)throw Object.assign(new Error("Seller no longer owns this character."),{status:409});
+   await col("user_collection_lmaoooo").updateOne({id:sellerId},{$pull:{characters:null}},{session});
    const debit=await col("user_collection_lmaoooo").updateOne({id:buyerId,balance:{$gte:price}},{$push:{characters:listing.character},$inc:{balance:-price}},{session});
    if(!debit.modifiedCount)throw Object.assign(new Error("Buyer balance changed; offer was not completed."),{status:409});
    await col("p2p_listings").updateOne({_id:listing._id,status:"active"},{$set:{status:"sold",buyer_id:buyerId,buyer_name:offer.buyer_name,sold_at:now(),sold_price:price}},{session});
@@ -352,9 +353,10 @@ app.post("/api/listings",requireTelegram,async(req,res)=>{
   const player=await col("user_collection_lmaoooo").findOne({id:userId});
   const character=ownedCharacter(player,charId);
   if(!character)return res.status(404).json({error:"You do not own that character."});
-  const existing=await col("p2p_listings").findOne({seller_id:userId,char_id:charId,status:"active"});
-  if(existing)return res.status(409).json({error:"This character is already listed."});
-  const created_at=now(),listing={listing_id:crypto.randomUUID().slice(0,8),seller_id:userId,seller_name:cleanName(req.telegramUser.first_name),char_id:charId,character,price,status:"active",created_at};
+  const ownedCopies=(player.characters||[]).filter(c=>normalizeCharId(c?.id)===normalizeCharId(charId)).length;
+  const activeCopies=await col("p2p_listings").countDocuments({seller_id:userId,char_id:charId,status:"active"});
+  if(activeCopies>=ownedCopies)return res.status(409).json({error:"All copies of this character are already listed."});
+  const created_at=now(),listing={listing_id:crypto.randomUUID(),seller_id:userId,seller_name:cleanName(req.telegramUser.first_name),char_id:charId,character,price,status:"active",created_at};
   await col("p2p_listings").insertOne(listing);res.status(201).json({ok:true,listing});
  }catch(e){console.error("create listing",e);res.status(500).json({error:"Could not publish listing."});}
 });
@@ -393,19 +395,13 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
    if(Number(buyer.balance||0)<price)throw Object.assign(new Error("Not enough Grabium."),{status:400});
    const claim=await col("p2p_listings").updateOne({_id:listing._id,status:"active"},{$set:{status:"processing"}},{session});
    if(!claim.modifiedCount)throw Object.assign(new Error("Someone else is buying this listing."),{status:409});
-   const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,characters:{$elemMatch:{id:listing.char_id}}},{$pull:{characters:{id:listing.char_id}},$inc:{balance:price}},{session});
+   const pull=await col("user_collection_lmaoooo").updateOne({id:sellerId,"characters.id":listing.char_id},{$unset:{"characters.$":""},$inc:{balance:price}},{session});
    if(!pull.modifiedCount)throw Object.assign(new Error("Seller no longer owns this character."),{status:409});
+   await col("user_collection_lmaoooo").updateOne({id:sellerId},{$pull:{characters:null}},{session});
    const debit=await col("user_collection_lmaoooo").updateOne({id:buyerId,balance:{$gte:price}},{$push:{characters:listing.character},$inc:{balance:-price}},{session});
    if(!debit.modifiedCount)throw Object.assign(new Error("Insufficient balance or account changed. Try again."),{status:409});
    await col("p2p_listings").updateOne({_id:listing._id,status:"processing"},{$set:{status:"sold",buyer_id:buyerId,buyer_name:cleanName(req.telegramUser.first_name||req.telegramUser.username||"Player"),sold_at:now()}},{session});
-   // The seller has transferred this character. Close duplicate active
-   // listings by the same seller for the same character to prevent ghost
-   // listings after refresh. Other sellers' copies remain available.
-   await col("p2p_listings").updateMany(
-    {seller_id:sellerId,char_id:listing.char_id,status:"active",_id:{$ne:listing._id}},
-    {$set:{status:"cancelled",cancelled_at:now(),cancel_reason:"character_sold"}},
-    {session}
-   );
+   // Only this listing is marked sold. Other independently priced listings remain active.
    receipt={character:listing.character,price,sellerId};
   });
   res.json({ok:true,receipt});
