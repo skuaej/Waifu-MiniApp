@@ -44,7 +44,7 @@ function ownedCharacter(player,charId){
   return (player?.characters||[]).find(c=>normalizeCharId(c?.id)===normalizeCharId(charId))||null;
 }
 function imageFrom(doc){
-  const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.media,doc?.images,doc?.photos];
+  const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.file_id,doc?.fileId,doc?.image_file_id,doc?.telegram_file_id,doc?.media,doc?.images,doc?.photos];
   const values=[];
   const collect=(value,depth=0)=>{
     if(value==null||depth>3)return;
