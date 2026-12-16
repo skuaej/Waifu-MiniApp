@@ -37,8 +37,24 @@ function requireTelegram(req,res,next){
   if(!user)return res.status(401).json({error:"Open this app from the Telegram bot."});
   req.telegramUser=user;next();
 }
+function normalizeCharId(value){return String(value??"").trim().replace(/^0+(?=\\d)/,"").toLowerCase();}
 function ownedCharacter(player,charId){
-  return (player?.characters||[]).find(c=>String(c?.id)===String(charId))||null;
+  return (player?.characters||[]).find(c=>normalizeCharId(c?.id)===normalizeCharId(charId))||null;
+}
+function mergeOwnedWithCatalog(owned, catalog){
+  const byId=new Map(catalog.map(c=>[normalizeCharId(c.id),c]));
+  return (Array.isArray(owned)?owned:[]).map(entry=>{
+    if(!entry||typeof entry!=="object")return entry;
+    const base=byId.get(normalizeCharId(entry.id))||{};
+    return {...base,...entry,
+      img_url:entry.img_url||entry.image_url||entry.image||base.img_url||base.image_url||"",
+      vid_url:entry.vid_url||base.vid_url||"",
+      name:entry.name||base.name||"Character",
+      anime:entry.anime||base.anime||"",
+      rarity:entry.rarity||base.rarity||"",
+      event:entry.event||base.event||entry.type||base.type||""
+    };
+  });
 }
 function validObjectId(value){return typeof value==="string"&&ObjectId.isValid(value);}
 function publicListing(item,userId){
@@ -53,10 +69,10 @@ app.get("/api/bootstrap",requireTelegram,async(req,res)=>{
   const userId=req.telegramUser.id;
   const [characters,player,rawListings]=await Promise.all([
    col("anime_characters_lol").find({}).limit(5000).toArray(),
-   col("user_collection_lmaoooo").findOne({id:userId}),
+   col("user_collection_lmaoooo").findOne({$or:[{id:userId},{id:String(userId)}]}),
    col("p2p_listings").find({status:"active"}).sort({created_at:-1}).limit(300).toArray()
   ]);
-  res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters,player,listings:rawListings.map(x=>publicListing(x,userId))});
+  if(player){player.characters=mergeOwnedWithCatalog(player.characters,characters);}\n  res.json({user:{id:userId,firstName:req.telegramUser.first_name||"Player"},characters,player,listings:rawListings.map(x=>publicListing(x,userId))});
  }catch(e){console.error("bootstrap",e);res.status(500).json({error:"Could not load game data."});}
 });
 app.get("/api/deals",requireTelegram,async(_req,res)=>{
