@@ -85,7 +85,10 @@ app.get("/api/image/:fileId",async(req,res)=>{
   if(!meta.ok||!meta.result?.file_path)return res.status(404).end();
   const fileResponse=await fetch("https://api.telegram.org/file/bot"+BOT_TOKEN+"/"+meta.result.file_path,{signal:AbortSignal.timeout(30000)});
   if(!fileResponse.ok)return res.status(502).end();
-  const contentType=fileResponse.headers.get("content-type")||"application/octet-stream";
+  const reportedType=fileResponse.headers.get("content-type")||"";
+  const ext=path.extname(meta.result.file_path).toLowerCase();
+  const guessedType=({".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".bmp":"image/bmp"})[ext]||"";
+  const contentType=reportedType.startsWith("image/")?reportedType:(guessedType||reportedType||"application/octet-stream");
   if(!contentType.startsWith("image/"))return res.status(415).end();
   const bytes=Buffer.from(await fileResponse.arrayBuffer());
   if(bytes.length>20*1024*1024)return res.status(413).end();
