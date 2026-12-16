@@ -44,12 +44,21 @@ function ownedCharacter(player,charId){
   return (player?.characters||[]).find(c=>normalizeCharId(c?.id)===normalizeCharId(charId))||null;
 }
 function imageFrom(doc){
-  const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.media?.url,doc?.images?.[0]?.url,doc?.images?.[0]];
-  const found=candidates.find(v=>typeof v==="string"&&(v.trim().startsWith("https://")||v.trim().startsWith("http://")));
-  if(found)return found.trim();
-  // The original Pyrogram bot stores Telegram photo file_id values in img_url.
-  const fileId=candidates.find(v=>typeof v==="string"&&/^[A-Za-z0-9_=-]{20,}$/.test(v.trim()));
-  return fileId?"/api/image/"+encodeURIComponent(fileId.trim()):"";
+  const candidates=[doc?.img_url,doc?.image_url,doc?.imageUrl,doc?.image,doc?.img,doc?.photo_url,doc?.photo,doc?.avatar_url,doc?.avatar,doc?.thumbnail,doc?.cover,doc?.media,doc?.images,doc?.photos];
+  const values=[];
+  const collect=(value,depth=0)=>{
+    if(value==null||depth>3)return;
+    if(typeof value==="string"){values.push(value.trim());return;}
+    if(Array.isArray(value)){for(const item of value)collect(item,depth+1);return;}
+    if(typeof value==="object"){
+      for(const key of ["url","src","file_id","fileId","img_url","image_url","image","photo_url"])if(value[key]!=null)collect(value[key],depth+1);
+    }
+  };
+  for(const value of candidates)collect(value);
+  const found=values.find(v=>v.startsWith("https://")||v.startsWith("http://"));
+  if(found)return found;
+  const fileId=values.find(v=>/^[A-Za-z0-9_=-]{20,}$/.test(v));
+  return fileId?"/api/image/"+encodeURIComponent(fileId):"";
 }
 function normalizeCatalogImage(doc){return {...doc,img_url:imageFrom(doc)};}
 function mergeOwnedWithCatalog(owned, catalog){
@@ -102,6 +111,7 @@ function dealPrice(character,globalGrabCount){
    legendary:[300,250,200,150],
    rare:[90,90,90,90],
    uncommon:[60,60,60,60],
+   medium:[50,50,50,50],
    common:[30,30,30,30]
   };
   const key=Object.keys(prices).find(k=>label.includes(k));
