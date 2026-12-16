@@ -398,6 +398,14 @@ app.post("/api/listings/:id/buy",requireTelegram,async(req,res)=>{
    const debit=await col("user_collection_lmaoooo").updateOne({id:buyerId,balance:{$gte:price}},{$push:{characters:listing.character},$inc:{balance:-price}},{session});
    if(!debit.modifiedCount)throw Object.assign(new Error("Insufficient balance or account changed. Try again."),{status:409});
    await col("p2p_listings").updateOne({_id:listing._id,status:"processing"},{$set:{status:"sold",buyer_id:buyerId,buyer_name:cleanName(req.telegramUser.first_name||req.telegramUser.username||"Player"),sold_at:now()}},{session});
+   // The seller has transferred this character. Close duplicate active
+   // listings by the same seller for the same character to prevent ghost
+   // listings after refresh. Other sellers' copies remain available.
+   await col("p2p_listings").updateMany(
+    {seller_id:sellerId,char_id:listing.char_id,status:"active",_id:{$ne:listing._id}},
+    {$set:{status:"cancelled",cancelled_at:now(),cancel_reason:"character_sold"}},
+    {session}
+   );
    receipt={character:listing.character,price,sellerId};
   });
   res.json({ok:true,receipt});
