@@ -24,35 +24,26 @@ main{padding:22px 24px 18px}.pagehead{display:flex;justify-content:space-between
 @media(min-width:700px){main{max-width:980px;margin:auto}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.topbar{padding-left:max(24px,calc((100% - 932px)/2));padding-right:max(24px,calc((100% - 932px)/2))}}
 @media(max-width:380px){main{padding-left:14px;padding-right:14px}.pagehead h2{font-size:26px}.grid{gap:9px}.info{padding:10px}.name{font-size:15px}.caption{font-size:12px}.filterrow{gap:6px}.filterrow select{font-size:12px;padding:0 7px}}
 
-/* Monochrome glass UI */
-:root{color-scheme:dark;--bg:#050505;--panel:rgba(255,255,255,.055);--panel2:rgba(255,255,255,.085);--line:rgba(255,255,255,.17);--gold:#ffffff;--muted:#b8b8b8;--text:#ffffff;--soft:#eeeeee}
-body{background:radial-gradient(ellipse at 50% -15%,#292929 0%,#0a0a0a 48%,#030303 100%);color:#fff}
-button,.search,.filterrow select,.field input{background:rgba(255,255,255,.065);color:#fff;border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-button:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.38)}
-.primary{background:#fff!important;color:#050505!important;border-color:#fff!important}
-.topbar{background:rgba(0,0,0,.45);border-bottom:1px solid rgba(255,255,255,.15);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
-.brandmark{border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.09);color:#fff;backdrop-filter:blur(18px)}
-.wallet{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;backdrop-filter:blur(18px)}
-.card,.dialog{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 12px 38px rgba(0,0,0,.28)}
-.tabs{background:rgba(8,8,8,.76);border-top:1px solid rgba(255,255,255,.2);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
-.tabs button.active{color:#fff}.tabs button.active .ico{background:rgba(255,255,255,.16)}
-.subtabs button.active,.filters button.active{border-color:#fff;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
-.price,.game-stats{color:#fff}
-.placeholder{background:rgba(255,255,255,.06);color:#ddd}
-.cover{background:#111}
-.dialog img{background:#080808}
-.close{background:rgba(0,0,0,.65);color:#fff}
-.overlay{background:rgba(0,0,0,.78);backdrop-filter:blur(8px)}
-.empty{border-color:rgba(255,255,255,.25)}
-
-/* Final black-and-white glass treatment */
-body{background:radial-gradient(ellipse at 50% -20%,#242424 0%,#090909 52%,#000 100%);color:#fff}
-.card,.dialog,.wallet,.brandmark,.search,.filterrow select,.field input,button{border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 10px 30px rgba(0,0,0,.22)}
-.card,.dialog{background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.035));}
-button{background:rgba(255,255,255,.07);color:#fff}
-.primary{background:linear-gradient(135deg,#fff,#dcdcdc)!important;color:#050505!important;border-color:#fff!important}
-.wallet{background:rgba(255,255,255,.09);color:#fff}
-.status{color:#c8c8c8}
+/* Glossy blue glass theme */
+:root{color-scheme:dark;--bg:#061326;--panel:rgba(19,75,125,.28);--panel2:rgba(35,112,178,.32);--line:rgba(111,194,255,.32);--gold:#8bd5ff;--muted:#b7d8f2;--text:#f3faff;--soft:#e4f5ff}
+body{background:radial-gradient(ellipse at 50% -18%,#1768a8 0%,#092b50 42%,#030b18 100%);color:#f3faff}
+button,.search,.filterrow select,.field input{background:rgba(32,115,180,.2);color:#f3faff;border:1px solid rgba(125,204,255,.32);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 28px rgba(0,0,0,.2)}
+button:hover{background:rgba(55,157,225,.3);border-color:rgba(160,222,255,.58)}
+.primary{background:linear-gradient(135deg,#b8eaff,#42a9ef)!important;color:#03203a!important;border-color:#b8eaff!important}
+.topbar{background:rgba(3,22,43,.55);border-bottom:1px solid rgba(125,204,255,.25);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.brandmark{border:1px solid rgba(151,218,255,.5);background:linear-gradient(145deg,rgba(77,177,239,.38),rgba(13,65,112,.4));color:#d8f3ff;backdrop-filter:blur(20px)}
+.wallet{border:1px solid rgba(145,216,255,.45);background:linear-gradient(135deg,rgba(69,166,230,.3),rgba(17,75,127,.35));color:#d8f3ff;backdrop-filter:blur(20px)}
+.card,.dialog{background:linear-gradient(145deg,rgba(50,139,201,.25),rgba(9,40,74,.46));border:1px solid rgba(137,209,255,.28);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 14px 42px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.1)}
+.tabs{background:rgba(4,24,46,.82);border-top:1px solid rgba(130,203,255,.3);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px)}
+.tabs button.active{color:#c7edff}.tabs button.active .ico{background:rgba(67,165,228,.28)}
+.subtabs button.active,.filters button.active{border-color:#8bd5ff;color:#c9efff;box-shadow:inset 0 0 0 1px rgba(139,213,255,.42)}
+.price,.game-stats{color:#a8e2ff}
+.placeholder{background:rgba(34,112,170,.2);color:#d5efff}
+.cover{background:#09213a}
+.dialog img{background:#071a2e}
+.close{background:rgba(3,24,46,.78);color:#fff}
+.overlay{background:rgba(0,13,29,.76);backdrop-filter:blur(10px)}
+.empty{border-color:rgba(135,206,250,.35)}
 </style>
 </head>
 <body>
