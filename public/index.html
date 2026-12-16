@@ -83,7 +83,7 @@ function imageUrl(x){
  const value=x.img_url||x.image_url||x.imageUrl||x.image||x.img||x.photo_url||x.photo||x.avatar_url||x.avatar||x.thumbnail||x.cover||x.media?.url||x.images?.[0]||"";
  if(typeof value!=="string")return "";
  const src=value.trim();
- if(/^https?:\\/\\//i.test(src))return src;
+ if(src.startsWith("https://")||src.startsWith("http://"))return src;
  // The original bot stores Telegram photo file_id values, not HTTP URLs.
  if(/^[A-Za-z0-9_=-]{20,}$/.test(src))return "/api/image/"+encodeURIComponent(src);
  return "";
