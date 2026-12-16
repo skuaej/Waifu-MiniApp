@@ -38,10 +38,10 @@ const headers={"X-Telegram-Init-Data":initData,"Content-Type":"application/json"
 const $=id=>document.getElementById(id);
 function card(item,caption=""){
  const el=document.createElement("article");el.className="card";
- const img=document.createElement("img");img.loading="lazy";img.src=item.image_url||item.image||item.img||"";img.alt=item.name||item.character_name||"Character";img.onerror=()=>{img.style.display="none"};
+ const img=document.createElement("img");img.loading="lazy";img.src=item.image_url||item.img_url||item.image||item.img||"";img.alt=item.name||item.character_name||"Character";img.onerror=()=>{img.style.display="none"};
  const info=document.createElement("div");info.className="info";
  const name=document.createElement("div");name.className="name";name.textContent=item.name||item.character_name||"Character";
- const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.player_name||item.username||"";
+ const cap=document.createElement("div");cap.className="caption";cap.textContent=caption||item.seller_name||item.player_name||item.username||"";
  const price=document.createElement("div");price.className="price";price.textContent=item.offer!=null?item.offer+" coins":item.price!=null?item.price+" coins":"";
  info.append(name,cap,price);el.append(img,info);return el;
 }
